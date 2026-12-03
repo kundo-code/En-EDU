@@ -1,2 +1,3 @@
 [build]
+  command = "python3 generate_icons.py"
   publish = "."
