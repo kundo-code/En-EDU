@@ -67,9 +67,9 @@ test('four stages use one word, retry holds progress, reload resumes, concurrent
 
 test('reward defaults, PIN hash, approval, payment, decline refund, and duplicate request protection', async () => {
   const {game} = harness();
-  assert.deepEqual(Array.from(game.read().rewards.filter(r => r.active), r => [r.name, r.cost]),
+  assert.deepEqual(Array.from(game.read().rewards.filter(r => r.active && !r.category), r => [r.name, r.cost]),
     [['용돈 1,000원', 7], ['고양이 카페', 7]]);
-  assert.equal(game.read().rewards.length, 7);
+  assert.equal(game.read().rewards.length, 25);
   await assert.rejects(game.request('cash-1000'), /PIN/);
   await assert.rejects(game.newPin('123'), /4~8/);
   const pin = await game.newPin('4729');
@@ -153,4 +153,22 @@ test('versioned service worker caches real core assets and serves offline naviga
   assert.equal(audio.status, 206);
   assert.equal((await audio.arrayBuffer()).byteLength, 20);
   assert.equal((await request('garden.mp3', 'same-origin', {range: 'bytes=invalid'})).status, 416);
+});
+
+test('family catalog preserves legacy requests and customized prices', async () => {
+  const key = 'wa-adventure-v22';
+  const state = {
+    missions: {today: {step: 4}}, pin: null,
+    requests: [{rewardId: 'cash-1000', cost: 1, status: 'paid'}],
+    rewards: [{id: 'cash-1000', name: '우리집 용돈', cost: 9, active: true}]
+  };
+  const {game} = harness({[key]: JSON.stringify(state)});
+  assert.equal(game.balance(game.read()), 0);
+  assert.equal(game.read().rewards.find(r => r.id === 'cash-1000').cost, 9);
+  assert.equal(game.collections.length, 6);
+  assert.equal(game.read().rewards.filter(r => r.category).length, 18);
+  const reward = game.read().rewards.find(r => r.id === 'family-v1-dinner');
+  assert.equal(reward.cost * game.pointsPerStamp, 30);
+  await game.update(s => { s.rewards.find(r => r.id === reward.id).active = false; });
+  assert.equal(game.read().rewards.find(r => r.id === reward.id).active, false);
 });

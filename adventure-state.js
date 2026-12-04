@@ -7,12 +7,55 @@
     ['park', '놀이공원', 28, false]
   ];
 
+  const collections = [
+    ['family', '💗 가족과 함께하는 특별한 시간', [
+      ['movie', '🎬', '가족 영화관', '영화 선택권', 120],
+      ['outing', '🧺', '가족 나들이', '장소 선택권', 300],
+      ['camp', '⛺', '가족 캠핑·피크닉', '특별한 하루', 500]
+    ]],
+    ['experience', '🎮 내가 좋아하는 경험', [
+      ['board', '🎲', '보드게임하기', '', 50],
+      ['cook', '👩‍🍳', '내가 고른 요리 만들기', '', 80],
+      ['craft', '🎨', '만들기·공예', '레고·미술 등', 100]
+    ]],
+    ['choices', '👑 나만의 선택권', [
+      ['dinner', '🍕', '오늘의 저녁 메뉴 선택', '', 30],
+      ['weekend', '🗓️', '주말 활동 선택권', '', 150],
+      ['day-plan', '📋', '하루 계획 직접 정하기', '', 200]
+    ]],
+    ['growth', '📖 배움과 성장', [
+      ['book', '📚', '갖고 싶은 책 한 권', '', 200],
+      ['hobby', '🥁', '새로운 취미 체험하기', '베이킹·그림·댄스 등', 250],
+      ['tools', '✏️', '특별한 공부 도구', '예쁜 필통·스티커 등', 180]
+    ]],
+    ['little-joys', '🎁 소소하지만 확실한 행복', [
+      ['stationery', '🍀', '스티커·문구 선물하기', '', 50],
+      ['snack', '🧁', '좋아하는 간식 선택권', '', 70],
+      ['accessory', '🎀', '예쁜 소품 고르기', '', 120]
+    ]],
+    ['celebrate', '🏆 특별 보상', [
+      ['party', '🎂', '미니 파티', '가족 축하 시간', 400],
+      ['theme', '🎡', '테마 활동 하루', '놀이공원·전시회 등', 600],
+      ['special-gift', '🎁', '나만의 특별 선물', '미리 정한 선물', 800]
+    ]]
+  ];
+  const pointsPerStamp = 10;
+  const catalog = collections.flatMap(([category, , entries]) =>
+    entries.map(([id, icon, name, description, points]) => ({
+      id: 'family-v1-' + id, category, icon, name, description,
+      cost: points / pointsPerStamp, active: true
+    }))
+  );
+
   function read() {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : {
+    const state = raw ? JSON.parse(raw) : {
       missions: {}, requests: [], pin: null,
       rewards: rewards.map(([id, name, cost, active]) => ({id, name, cost, active}))
     };
+    const savedIds = new Set(state.rewards.map(reward => reward.id));
+    state.rewards.push(...catalog.filter(reward => !savedIds.has(reward.id)).map(reward => ({...reward})));
+    return state;
   }
 
   function update(change) {
@@ -115,5 +158,5 @@
     return {salt, hash: await hashPin(pin, salt)};
   }
 
-  window.WAAdventure = {read, update, balance, makeMission, answer, request, transition, hashPin, newPin, costIsValid};
+  window.WAAdventure = {collections, pointsPerStamp, read, update, balance, makeMission, answer, request, transition, hashPin, newPin, costIsValid};
 })();

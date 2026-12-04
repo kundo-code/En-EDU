@@ -98,8 +98,8 @@
       if (result.stale) return render();
       engine.record(result.id, result.correct, 'mission-' + (step + 1),
         step === 3 ? result.expected : undefined, step === 3 ? value : undefined);
-      if (result.complete) window.waEvent?.('reward');
-      else window.waSound?.(result.correct);
+      window.waSound?.(result.correct);
+      if (result.complete) window.waCatReact?.('reward');
       status.textContent = result.complete ? '오늘의 스탬프 1개를 받았어요!'
         : result.correct ? '정답이에요!' : '한 번 더 도전해 봐요.';
       if (result.correct) {
@@ -153,20 +153,43 @@
   }
 
   function renderShop(state) {
-    element('h2', '사용 가능한 스탬프 ' + game.balance(state) + '개');
-    element('p', '신청하면 스탬프가 차감돼요. 부모님이 반려하면 다시 돌아와요.');
-    for (const reward of state.rewards.filter(r => r.active)) {
-      const row = element('article', '');
-      element('strong', reward.name + ' · 스탬프 ' + reward.cost + '개', row);
-      const request = button('신청', async () => {
-        await game.request(reward.id);
-        status.textContent = '부모님께 보상을 신청했어요.';
-        render();
-      }, row);
-      request.disabled = !state.pin || game.balance(state) < reward.cost
-        || state.requests.some(r => r.rewardId === reward.id && ['pending', 'approved'].includes(r.status));
-    }
+    const balance = game.balance(state);
+    const wallet = element('div', '');
+    wallet.className = 'shop-wallet';
+    element('h2', '⭐ ' + (balance * game.pointsPerStamp).toLocaleString('ko-KR') + ' 포인트', wallet);
+    element('p', '스탬프 ' + balance + '개 · 스탬프 1개 = 10포인트', wallet);
+    element('p', '보상을 신청하면 포인트가 차감돼요. 부모님이 반려하면 다시 돌아와요.');
     if (!state.pin) element('p', '보상을 신청하려면 부모님이 먼저 PIN을 설정해 주세요.');
+    const rewards = state.rewards.filter(reward => reward.active);
+    const pending = new Set(state.requests.filter(r => ['pending', 'approved'].includes(r.status)).map(r => r.rewardId));
+
+    function collection(title, items) {
+      if (!items.length) return;
+      const section = element('section', '');
+      section.className = 'shop-collection';
+      element('h2', title, section);
+      const grid = element('div', '', section);
+      grid.className = 'shop-grid';
+      for (const reward of items) {
+        const card = element('article', '', grid);
+        const icon = element('span', reward.icon || '🎁', card);
+        icon.className = 'shop-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        element('h3', reward.name, card);
+        if (reward.description) element('small', reward.description, card);
+        element('strong', '⭐ ' + (reward.cost * game.pointsPerStamp).toLocaleString('ko-KR'), card).className = 'shop-price';
+        const request = button(pending.has(reward.id) ? '처리 중' : '신청', async () => {
+          await game.request(reward.id);
+          status.textContent = '부모님께 보상을 신청했어요.';
+          render();
+        }, card);
+        request.setAttribute('aria-label', reward.name + ' 신청');
+        request.disabled = !state.pin || balance < reward.cost || pending.has(reward.id);
+      }
+    }
+
+    for (const [id, title] of game.collections) collection(title, rewards.filter(reward => reward.category === id));
+    collection('🏡 우리 가족이 정한 보상', rewards.filter(reward => !reward.category));
     history(state);
     element('a', '부모 관리').href = 'adventure.html?view=parent';
   }
@@ -315,8 +338,9 @@
     content.querySelector('h2')?.setAttribute('tabindex', '-1');
   }
 
-  byId('adventure-title').textContent = view === 'shop' ? '가족 보상 상점'
+  byId('adventure-title').textContent = view === 'shop' ? '우리 가족 행복 상점'
     : view === 'parent' ? '부모 관리' : '오늘의 미션';
+  document.body.classList.toggle('family-shop', view === 'shop');
   document.body.dataset.scene = ['shop', 'parent'].includes(view) ? 'shop' : 'study';
   window.addEventListener('storage', event => {
     if (event.key === 'wa-adventure-v22' && !busy) render();

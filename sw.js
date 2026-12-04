@@ -1,7 +1,9 @@
-const CACHE = 'word-adventure-v2.2-integration-2';
+const CACHE = 'word-adventure-v2.2-family-shop-2';
 const CORE = [
   './', './index.html', './school.html', './phonics.html', './register.js', './sound.js',
-  './cat.js', './cat-motion.js', './music.js', './garden.mp3', './cozy.mp3',
+  './sfx/alexzavesa-water-drop-tap-4-463593.mp3',
+  './sfx/sound_garage-cat-meow-8-fx-306184.mp3',
+  './sfx/tanweraman-angry-cat-hq-sound-effect-240675.mp3', './cat.js', './cat-motion.js', './music.js', './garden.mp3', './cozy.mp3',
   './lulu.webp', './momo.webp', './milky.webp', './coco.webp', './growth.js',
   './smart.html', './smart.js', './smart-data.js', './library.html', './library.js',
   './v2.html', './v2-engine.js', './v2-home.js', './manifest.webmanifest',
@@ -46,7 +48,7 @@ async function serve(request, url) {
     const html = './' + (page || 'index') + '.html';
     if (CORE.includes(html)) cached = await cache.match(html);
   }
-  if (cached && request.headers.has('range') && /\/(garden|cozy)\.mp3$/.test(url.pathname)) {
+  if (cached && request.headers.has('range') && /\.mp3$/i.test(url.pathname)) {
     const bytes = await cached.arrayBuffer();
     const length = bytes.byteLength;
     const match = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range'));

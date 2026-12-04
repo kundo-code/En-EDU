@@ -46,7 +46,7 @@ test('mobile browser preserves legacy state, completes a mission and runs offlin
     await page.getByRole('button', {name: '확인', exact: true}).click();
     await page.getByRole('heading', {name: '오늘의 미션 완료'}).waitFor();
     await page.getByRole('link', {name: '가족 보상 상점으로 가기'}).click();
-    await page.getByRole('heading', {name: '사용 가능한 스탬프 1개'}).waitFor();
+    await page.getByRole('heading', {name: '⭐ 10 포인트'}).waitFor();
     await page.screenshot({path: 'test-screens/rewards-mobile.png'});
 
     for (const [key, value] of Object.entries(old)) {
@@ -56,7 +56,7 @@ test('mobile browser preserves legacy state, completes a mission and runs offlin
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     await context.setOffline(true);
     await page.goto(root + '/adventure?view=shop');
-    await page.getByRole('heading', {name: '사용 가능한 스탬프 1개'}).waitFor();
+    await page.getByRole('heading', {name: '⭐ 10 포인트'}).waitFor();
     await page.goto(root + '/school');
     await page.getByText('WORD ADVENTURE', {exact: false}).first().waitFor();
     const range = await page.evaluate(async () => {
@@ -79,7 +79,7 @@ test('cat reactions animate and background music plays independently of effects'
       window.Audio = new Proxy(AudioConstructor, {
         construct(target, args) {
           const audio = Reflect.construct(target, args);
-          window.testBackgroundMusic = audio;
+          if (/^(cozy|garden)\.mp3$/.test(args[0])) window.testBackgroundMusic = audio;
           return audio;
         }
       });
@@ -127,6 +127,41 @@ test('legacy photo OCR recognizes a synthetic vocabulary sheet', async () => {
     const recognized = await page.locator('#entry').inputValue();
     assert.match(recognized, /apple/i);
     assert.match(recognized, /cherry/i);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('tap, wrong answer and correct answer play their assigned MP3 files', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      window.playedEffects = [];
+      const AudioConstructor = window.Audio;
+      window.Audio = new Proxy(AudioConstructor, {
+        construct(target, args) {
+          const audio = Reflect.construct(target, args);
+          if (args[0]?.startsWith('sfx/')) {
+            audio.addEventListener('playing', () => window.playedEffects.push(args[0]));
+          }
+          return audio;
+        }
+      });
+    });
+    await page.goto('http://127.0.0.1:8000/adventure.html');
+    const heard = filename => page.waitForFunction(name =>
+      window.playedEffects.some(path => path.endsWith(name)), filename);
+    await page.getByRole('button', {name: '🔊 효과음 ON'}).click();
+    await page.getByRole('button', {name: '🔇 효과음 OFF'}).click();
+    await heard('alexzavesa-water-drop-tap-4-463593.mp3');
+    await page.getByRole('button', {name: '미션 시작'}).click();
+    const answer = await page.evaluate(() =>
+      window.WAAdventure.read().missions[window.WA2.day()].questions[0].answer);
+    await page.locator('.adventure-choices button').filter({hasNotText: answer}).first().click();
+    await heard('tanweraman-angry-cat-hq-sound-effect-240675.mp3');
+    await page.getByRole('button', {name: answer, exact: true}).click();
+    await heard('sound_garage-cat-meow-8-fx-306184.mp3');
   } finally {
     await browser.close();
   }
