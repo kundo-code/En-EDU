@@ -98,8 +98,8 @@
       if (result.stale) return render();
       engine.record(result.id, result.correct, 'mission-' + (step + 1),
         step === 3 ? result.expected : undefined, step === 3 ? value : undefined);
-      if (result.complete) window.waEvent?.('reward');
-      else window.waSound?.(result.correct);
+      window.waSound?.(result.correct);
+      if (result.complete) window.waCatReact?.('reward');
       status.textContent = result.complete ? '오늘의 스탬프 1개를 받았어요!'
         : result.correct ? '정답이에요!' : '한 번 더 도전해 봐요.';
       if (result.correct) {
