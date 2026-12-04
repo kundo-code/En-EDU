@@ -1,0 +1,48 @@
+:root { --ink:#233e31; --cream:#fffaf0; --green:#286549; --edge:#e0d3b1; }
+body.adventure { margin:0; background:#edf4e7; color:var(--ink); font:17px system-ui,sans-serif; }
+.adventure * { box-sizing:border-box; }
+.adventure main { width:min(100% - 28px,850px); margin:auto; padding:18px 0 65px; }
+.adventure-nav { display:flex; flex-wrap:wrap; gap:8px 18px; padding:0 86px 10px 0; }
+.adventure a { color:var(--green); font-weight:700; }
+.adventure-banner { display:grid; align-items:end; min-height:clamp(150px,35vw,330px); background:linear-gradient(0deg,#142c20dc,transparent 70%),var(--scene) center/cover; border-radius:24px; padding:clamp(14px,4vw,28px); color:white; }
+.adventure-banner h1 { margin:0; font-size:clamp(26px,5vw,40px); }
+[data-scene="study"] { --scene:url("scenes/study.webp"); }
+[data-scene="shop"] { --scene:url("scenes/shop.webp"); }
+.adventure-panel { margin-top:14px; padding:clamp(14px,4vw,26px); background:var(--cream); border:1px solid var(--edge); border-radius:20px; }
+.adventure h2 { font-size:clamp(20px,4vw,25px); }
+.adventure p { line-height:1.55; overflow-wrap:anywhere; }
+.adventure-clue { font-size:clamp(20px,5vw,30px); font-weight:700; }
+.adventure-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.adventure button,.adventure input:not([type=range]) { min-height:44px; padding:8px 12px; border:1px solid #b8c9ad; border-radius:12px; font:inherit; max-width:100%; }
+.adventure button { color:var(--ink); background:#e3efd9; font-weight:700; overflow-wrap:anywhere; cursor:pointer; }
+.adventure button:disabled { opacity:.55; cursor:default; }
+.adventure input[type=checkbox] { min-height:auto; accent-color:var(--green); }
+.adventure button + button,.adventure article button { margin:4px; }
+.adventure-choices button + button { margin:0; }
+.adventure article,.adventure form { margin:10px 0; padding:12px; border:1px solid var(--edge); border-radius:14px; background:white; }
+.adventure form { display:flex; align-items:end; flex-wrap:wrap; gap:8px; }
+.adventure form label { display:grid; gap:4px; min-width:0; }
+.adventure form input[type=number] { width:96px; }
+#adventure-status:empty { display:none; }
+#adventure-status { font-weight:700; color:#325739; }
+body.wa-home main { max-width:850px; }
+.wa-home .hero { background:linear-gradient(0deg,#18312ae8,#213b3470),url("scenes/garden.webp") center/cover; color:white; }
+.wa-home .hero .cat-caption { color:white; }
+.wa-home .hero-portrait { padding:0; border:0; border-radius:22%; background:transparent; cursor:pointer; }
+.wa-home .map-scene { background:url("scenes/map.webp") center/cover; border-radius:18px; aspect-ratio:16/9; }
+.wa-home [data-tab] { min-width:0; }
+.wa-home #cat-picks { display:flex; flex-wrap:wrap; gap:6px; }
+.wa-home #cat-picks button { background:#fffaf0; border:1px solid var(--edge); border-radius:12px; padding:6px; }
+.wa-home #cat-picks button[aria-pressed=true] { outline:2px solid var(--green); }
+.wa-home #cat-name { max-width:100%; }
+body.wa-study .wa-companion { background:linear-gradient(90deg,#fff1d8a8,#fff1d8b8),url("scenes/study.webp") center/cover; }
+@media (max-width:380px) { .adventure-choices { grid-template-columns:1fr; } }
+.cat-portrait { position:relative; display:inline-block; vertical-align:middle; }
+.cat-portrait img { width:100%; height:auto; display:block; border-radius:22%; box-shadow:0 0 0 3px var(--stage-color); animation:wa-breathe 3.5s ease-in-out infinite; transform-origin:bottom center; }
+.cat-portrait svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.cat-stage { position:absolute; bottom:0; right:0; padding:4px; border-radius:50%; background:var(--stage-color); border:2px solid #fff6dc; font-size:17px; line-height:1; }
+.cat-caption { display:block; font-size:14px; color:#42664d; min-height:1.3em; margin:4px; }
+.wa-companion { display:flex; justify-content:center; align-items:center; gap:12px; margin:12px auto; padding:12px; border-radius:20px; background:#fff8e8; border:1px solid #e5d5b0; }
+.wa-companion .wa-companion-pet { border:0; padding:0; background:transparent; cursor:pointer; }
+@keyframes wa-breathe { 50% { transform:scale(1.025,.98); } }
+@media(prefers-reduced-motion:reduce) { .cat-portrait img { animation:none; } }

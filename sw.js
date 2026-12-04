@@ -1,1 +1,74 @@
-const CACHE='word-adventure-v2.2-preview1';const ASSETS=['./','./index.html','./school.html','./phonics.html','./register.js','./sound.js','./cat.js','./cat-motion.js','./music.js','./garden.mp3','./cozy.mp3','./lulu.webp','./momo.webp','./milky.webp','./coco.webp','./growth.js','./smart.html','./smart.js','./smart-data.js','./library.html','./library.js','./v2.html','./v2-engine.js','./v2-home.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./ocr/tesseract.min.js','./ocr/worker.min.js','./ocr/tesseract-core.wasm.js','./ocr/tesseract-core.wasm','./ocr/eng.traineddata.gz','./ocr/kor.traineddata.gz'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('word-adventure-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;e.respondWith(caches.match(e.request).then(async r=>{if(r&&e.request.headers.has('range')&&/\/(garden|cozy)\.mp3$/.test(new URL(e.request.url).pathname)){const b=await r.arrayBuffer(),n=b.byteLength,m=/^bytes=(\d*)-(\d*)$/.exec(e.request.headers.get('range'));if(!m||(!m[1]&&!m[2]))return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+n}});let start=m[1]?Number(m[1]):Math.max(0,n-Number(m[2])),end=m[1]&&m[2]?Math.min(n-1,Number(m[2])):n-1;if(start>=n||end<start)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+n}});return new Response(b.slice(start,end+1),{status:206,headers:{'Content-Type':'audio/mpeg','Content-Range':'bytes '+start+'-'+end+'/'+n,'Content-Length':String(end-start+1),'Accept-Ranges':'bytes'}})}return r||(e.request.mode==='navigate'?caches.match(e.request,{ignoreSearch:true}).then(c=>c||fetch(e.request)):fetch(e.request))})) });
+const CACHE = 'word-adventure-v2.2-integration';
+const CORE = [
+  './', './index.html', './school.html', './phonics.html', './register.js', './sound.js',
+  './cat.js', './cat-motion.js', './music.js', './garden.mp3', './cozy.mp3',
+  './lulu.webp', './momo.webp', './milky.webp', './coco.webp', './growth.js',
+  './smart.html', './smart.js', './smart-data.js', './library.html', './library.js',
+  './v2.html', './v2-engine.js', './v2-home.js', './manifest.webmanifest',
+  './icon-192.png', './icon-512.png', './adventure.html', './adventure.css',
+  './adventure-state.js', './adventure.js', './scenes/garden.webp',
+  './scenes/study.webp', './scenes/map.webp', './scenes/shop.webp'
+];
+const OCR = [
+  './ocr/tesseract.min.js', './ocr/worker.min.js', './ocr/tesseract-core.wasm.js',
+  './ocr/tesseract-core.wasm', './ocr/eng.traineddata.gz', './ocr/kor.traineddata.gz'
+];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const keys = await caches.keys();
+    const oldKeys = keys.filter(key => key.startsWith('word-adventure-') && key !== CACHE);
+    for (const path of OCR) {
+      for (const key of [...oldKeys].reverse()) {
+        const item = await (await caches.open(key)).match(path);
+        if (!item) continue;
+        await cache.put(path, item);
+        break;
+      }
+    }
+    await Promise.all(oldKeys.map(key => caches.delete(key)));
+    await self.clients.claim();
+    await Promise.allSettled(OCR.map(async path => {
+      if (!await cache.match(path)) await cache.add(path);
+    }));
+  })());
+});
+
+async function serve(request, url) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request, {ignoreSearch: request.mode === 'navigate'});
+  if (cached && request.headers.has('range') && /\/(garden|cozy)\.mp3$/.test(url.pathname)) {
+    const bytes = await cached.arrayBuffer();
+    const length = bytes.byteLength;
+    const match = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range'));
+    const invalid = () => new Response(null, {status: 416, headers: {'Content-Range': 'bytes */' + length}});
+    if (!match || (!match[1] && !match[2])) return invalid();
+    const start = match[1] ? Number(match[1]) : Math.max(0, length - Number(match[2]));
+    const end = match[1] && match[2] ? Math.min(length - 1, Number(match[2])) : length - 1;
+    if (start >= length || end < start) return invalid();
+    return new Response(bytes.slice(start, end + 1), {
+      status: 206,
+      headers: {
+        'Content-Type': 'audio/mpeg', 'Content-Range': 'bytes ' + start + '-' + end + '/' + length,
+        'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes'
+      }
+    });
+  }
+  if (cached) return cached;
+  const response = await fetch(request);
+  const relative = './' + url.pathname.slice(new URL(self.registration.scope).pathname.length);
+  if (response.ok && OCR.includes(relative)) {
+    try { await cache.put(request, response.clone()); } catch {}
+  }
+  return response;
+}
+
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method === 'GET' && url.origin === self.location.origin) {
+    event.respondWith(serve(event.request, url));
+  }
+});
