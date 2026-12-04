@@ -1,0 +1,71 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {mkdirSync} = require('node:fs');
+const {chromium} = require('playwright');
+
+test('mobile browser preserves legacy state, completes a mission and runs offline', async () => {
+  const root = 'http://127.0.0.1:8000';
+  const browser = await chromium.launch();
+  try {
+    mkdirSync('test-screens', {recursive: true});
+    const context = await browser.newContext({viewport: {width: 360, height: 780}, reducedMotion: 'reduce'});
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const old = {
+      'school200-v1': '{"xp":400}', 'wordAdventure600v1': '{"xp":290}',
+      'wa-cat-v21': '{"cat":2,"name":"밀키","outfit":"🎀","pets":14}',
+      'wa-growth-v13': '{"gems":26}', 'wa-sound': 'off',
+      'wa-volume': '53', 'wa-music': 'off', 'wa-music-volume': '18'
+    };
+    await page.goto(root);
+    await page.evaluate(old => {
+      for (const [key, value] of Object.entries(old)) localStorage.setItem(key, value);
+    }, old);
+    await page.reload();
+    await page.getByText('오프라인 학습 준비 완료!', {exact: true}).waitFor();
+    assert.equal(await page.locator('.hero-portrait img').getAttribute('src'), 'milky.webp');
+    assert.equal(await page.locator('.hero-portrait .cat-portrait').getAttribute('data-stage'), '3');
+    await page.screenshot({path: 'test-screens/home-mobile.png'});
+
+    await page.getByRole('link', {name: '4단계 오늘의 미션'}).click();
+    await page.getByRole('button', {name: '미션 시작'}).click();
+    const answers = await page.evaluate(() => {
+      const date = window.WA2.day();
+      return window.WAAdventure.read().missions[date].questions.map(q => q.answer);
+    });
+    const wrong = page.locator('.adventure-choices button').filter({hasNotText: answers[0]}).first();
+    await wrong.click();
+    await page.getByText('한 번 더 도전해 봐요.', {exact: true}).waitFor();
+    await page.getByRole('button', {name: answers[0], exact: true}).click();
+    await page.reload();
+    await page.getByRole('heading', {name: /2 \/ 4/}).waitFor();
+    await page.getByRole('button', {name: answers[1], exact: true}).click();
+    await page.getByRole('button', {name: answers[2], exact: true}).click();
+    await page.getByLabel('영어 철자').fill(answers[3]);
+    await page.getByRole('button', {name: '확인', exact: true}).click();
+    await page.getByRole('heading', {name: '오늘의 미션 완료'}).waitFor();
+    await page.getByRole('link', {name: '가족 보상 상점으로 가기'}).click();
+    await page.getByRole('heading', {name: '사용 가능한 스탬프 1개'}).waitFor();
+    await page.screenshot({path: 'test-screens/rewards-mobile.png'});
+
+    for (const [key, value] of Object.entries(old)) {
+      if (key !== 'wa-growth-v13') assert.equal(await page.evaluate(k => localStorage.getItem(k), key), value);
+    }
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('wa-growth-v13')).gems), 26);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    await context.setOffline(true);
+    await page.goto(root + '/adventure?view=shop');
+    await page.getByRole('heading', {name: '사용 가능한 스탬프 1개'}).waitFor();
+    await page.goto(root + '/school');
+    await page.getByText('WORD ADVENTURE', {exact: false}).first().waitFor();
+    const range = await page.evaluate(async () => {
+      const response = await fetch('garden.mp3', {headers: {Range: 'bytes=0-19'}});
+      return [response.status, (await response.arrayBuffer()).byteLength];
+    });
+    assert.deepEqual(range, [206, 20]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
