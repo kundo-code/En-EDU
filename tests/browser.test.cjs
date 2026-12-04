@@ -69,3 +69,48 @@ test('mobile browser preserves legacy state, completes a mission and runs offlin
     await browser.close();
   }
 });
+
+test('cat reactions animate and background music plays independently of effects', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      const AudioConstructor = window.Audio;
+      window.Audio = new Proxy(AudioConstructor, {
+        construct(target, args) {
+          const audio = Reflect.construct(target, args);
+          window.testBackgroundMusic = audio;
+          return audio;
+        }
+      });
+    });
+    await page.goto('http://127.0.0.1:8000/adventure.html');
+    const reactions = {
+      right: '잘했어냥!', wrong: '괜찮아, 다시 해보자!', combo3: '멋진 콤보!',
+      level: '새로운 레벨!', rest: '편안히 쉬어냥', reward: '반짝반짝!'
+    };
+    for (const [reaction, caption] of Object.entries(reactions)) {
+      const running = await page.evaluate(type => {
+        window.waCatReact(type);
+        return document.querySelector('.wa-companion .cat-portrait').getAnimations()
+          .some(animation => ['pending', 'running'].includes(animation.playState));
+      }, reaction);
+      assert.equal(running, true, reaction);
+      await page.getByText(caption, {exact: true}).waitFor();
+    }
+    await page.getByText('🎵 배경 음악 설정', {exact: true}).click();
+    await page.getByLabel('배경 음악 켜기').check();
+    await page.waitForFunction(() => window.testBackgroundMusic.currentTime > 0, undefined, {timeout: 8000});
+    const settings = await page.evaluate(() => ({
+      audio: new URL(window.testBackgroundMusic.currentSrc).pathname,
+      volume: window.testBackgroundMusic.volume,
+      paused: window.testBackgroundMusic.paused
+    }));
+    assert.deepEqual(settings, {audio: '/cozy.mp3', volume: 0.2, paused: false});
+    await page.getByRole('button', {name: '🔊 효과음 ON'}).click();
+    await page.getByRole('button', {name: '🔇 효과음 OFF'}).waitFor();
+    assert.equal(await page.evaluate(() => window.testBackgroundMusic.paused), false);
+  } finally {
+    await browser.close();
+  }
+});
