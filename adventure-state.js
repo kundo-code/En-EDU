@@ -1,0 +1,119 @@
+(() => {
+  const key = 'wa-adventure-v22';
+  const rewards = [
+    ['cash-1000', '용돈 1,000원', 7, true], ['cash-2000', '용돈 2,000원', 14, false],
+    ['cash-3000', '용돈 3,000원', 21, false], ['cash-5000', '용돈 5,000원', 35, false],
+    ['sauna', '찜질방', 10, false], ['cat-cafe', '고양이 카페', 7, true],
+    ['park', '놀이공원', 28, false]
+  ];
+
+  function read() {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : {
+      missions: {}, requests: [], pin: null,
+      rewards: rewards.map(([id, name, cost, active]) => ({id, name, cost, active}))
+    };
+  }
+
+  function update(change) {
+    const save = () => {
+      const state = read();
+      const result = change(state);
+      localStorage.setItem(key, JSON.stringify(state));
+      return result;
+    };
+    return navigator.locks ? navigator.locks.request(key, save) : Promise.resolve().then(save);
+  }
+
+  const normalize = value => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+  const costIsValid = cost => Number.isInteger(cost) && cost >= 1 && cost <= 999;
+  const balance = state => Object.values(state.missions).filter(m => m.step === 4).length
+    - state.requests.filter(r => r.status !== 'declined').reduce((total, r) => total + r.cost, 0);
+
+  function shuffle(items) {
+    const result = [...items];
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  }
+
+  function makeMission(words, stats) {
+    const eligible = words.filter(w => typeof w.w === 'string' && /[a-z]/i.test(w.w)
+      && typeof w.k === 'string' && w.k.trim());
+    const recent = new Set(Object.values(read().missions).slice(-7).map(m => m.word.id));
+    const fresh = eligible.filter(w => !recent.has(w.id));
+    const pool = shuffle(fresh.length ? fresh : eligible);
+    const word = pool.sort((a, b) => Number(stats[b.id]?.due <= Date.now())
+      - Number(stats[a.id]?.due <= Date.now()))[0];
+    if (!word) throw new Error('학습할 단어를 단어장에 추가해 주세요.');
+    const answer = typeof word.h === 'string' && /^[a-z]+$/i.test(word.h)
+      && word.w.toLowerCase().includes(word.h.toLowerCase()) ? word.h.toLowerCase()
+      : word.w.match(/[a-z]+/i)[0].slice(0, 2).toLowerCase();
+    const choices = (correct, values) => shuffle([correct, ...[...new Set(values)]
+      .filter(value => normalize(value) !== normalize(correct)).slice(0, 3)]);
+    return {
+      word: {id: word.id, w: word.w, k: word.k}, step: 0, attempts: 0,
+      questions: [
+        {answer: word.k, choices: choices(word.k, shuffle(eligible).map(w => w.k))},
+        {answer: word.w, choices: choices(word.w, shuffle(eligible).map(w => w.w))},
+        {answer, choices: choices(answer, ['sh', 'ch', 'th', 'ea', 'ou', 'st'])},
+        {answer: word.w}
+      ]
+    };
+  }
+
+  function answer(date, step, value) {
+    return update(state => {
+      if (window.WA2.day() !== date) throw new Error('날짜가 바뀌었어요. 오늘의 미션을 시작해 주세요.');
+      const mission = state.missions[date];
+      if (!mission || mission.step !== step || step >= 4) return {stale: true};
+      const expected = mission.questions[step].answer;
+      const correct = normalize(value) === normalize(expected);
+      mission.attempts++;
+      if (correct) mission.step++;
+      return {correct, expected, id: mission.word.id, complete: mission.step === 4};
+    });
+  }
+
+  function request(id) {
+    return update(state => {
+      const reward = state.rewards.find(r => r.id === id && r.active);
+      if (!state.pin) throw new Error('부모님이 먼저 PIN을 설정해 주세요.');
+      if (!reward || reward.cost > balance(state)) throw new Error('신청 가능한 보상과 스탬프를 확인해 주세요.');
+      if (state.requests.some(r => r.rewardId === id && ['pending', 'approved'].includes(r.status))) {
+        throw new Error('처리 중인 신청이 있어요.');
+      }
+      state.requests.push({
+        id: crypto.randomUUID(), rewardId: id, name: reward.name, cost: reward.cost,
+        status: 'pending', requestedAt: Date.now()
+      });
+    });
+  }
+
+  function transition(state, id, next) {
+    const item = state.requests.find(r => r.id === id);
+    const allowed = {pending: ['approved', 'declined'], approved: ['paid', 'declined']};
+    if (!allowed[item?.status]?.includes(next)) throw new Error('이미 처리된 신청이에요.');
+    item.status = next;
+    item[next + 'At'] = Date.now();
+  }
+
+  async function hashPin(pin, salt) {
+    const encoder = new TextEncoder();
+    const material = await crypto.subtle.importKey('raw', encoder.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const result = await crypto.subtle.deriveBits({
+      name: 'PBKDF2', hash: 'SHA-256', iterations: 210000, salt: encoder.encode(salt)
+    }, material, 256);
+    return Array.from(new Uint8Array(result), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function newPin(pin) {
+    if (!/^\d{4,8}$/.test(pin)) throw new Error('PIN은 숫자 4~8자리로 입력해 주세요.');
+    const salt = crypto.randomUUID();
+    return {salt, hash: await hashPin(pin, salt)};
+  }
+
+  window.WAAdventure = {read, update, balance, makeMission, answer, request, transition, hashPin, newPin, costIsValid};
+})();

@@ -1,0 +1,325 @@
+(() => {
+  const game = window.WAAdventure;
+  const engine = window.WA2;
+  const byId = id => document.getElementById(id);
+  const content = byId('adventure-content');
+  const status = byId('adventure-status');
+  const view = new URLSearchParams(location.search).get('view');
+  const levels = ['뜻 맞히기', '듣고 단어 고르기', '핵심 철자 찾기', '직접 철자 쓰기'];
+  const labels = {pending: '승인 대기', approved: '승인 완료', paid: '지급 완료', declined: '반려'};
+  let parentSession = null;
+  let sessionTimer;
+  let busy = false;
+
+  function element(tag, text, parent = content) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+
+  function button(text, action, parent = content) {
+    const node = element('button', text, parent);
+    node.type = 'button';
+    node.onclick = () => run(action, node);
+    return node;
+  }
+
+  async function run(action, control) {
+    if (busy) return;
+    status.textContent = '';
+    busy = true;
+    control.disabled = true;
+    try {
+      await action();
+    } catch (error) {
+      status.textContent = error.message || '저장에 실패했어요. 다시 시도해 주세요.';
+    } finally {
+      busy = false;
+      control.disabled = false;
+    }
+  }
+
+  function speak(word) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      status.textContent = '이 브라우저에서는 영어 발음을 재생할 수 없어요.';
+      return;
+    }
+    window.waStop?.();
+    window.waMusicPause?.();
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(word);
+    utterance.lang = 'en-US';
+    const voices = speechSynthesis.getVoices();
+    utterance.voice = voices.find(v => v.localService && v.lang === 'en-US')
+      || voices.find(v => v.localService && /^en[-_]/i.test(v.lang)) || null;
+    utterance.rate = 0.85;
+    utterance.onerror = event => {
+      if (!['interrupted', 'canceled'].includes(event.error)) {
+        status.textContent = '영어 발음을 재생하지 못했어요. 영어 음성이 설치되어 있는지 확인해 주세요.';
+      }
+    };
+    speechSynthesis.speak(utterance);
+  }
+
+  function renderMission(state) {
+    const date = engine.day();
+    const mission = state.missions[date];
+    if (!mission) {
+      element('p', '오늘의 단어 하나를 네 가지 방법으로 연습해요.');
+      button('미션 시작', async () => {
+        const words = [...window.WA_WORDS, ...(window.waCustomWords?.() || [])];
+        await game.update(data => {
+          data.missions[date] ??= game.makeMission(words, engine.read('wa-smart-v14', {}));
+        });
+        window.waEvent?.('start');
+        render();
+      });
+      return;
+    }
+
+    if (mission.step === 4) {
+      element('h2', '오늘의 미션 완료');
+      element('p', '네 단계를 모두 끝내 스탬프 1개를 받았어요.');
+      element('p', '오늘의 단어 · ' + mission.word.w + ' · ' + mission.word.k);
+      element('a', '가족 보상 상점으로 가기').href = 'adventure.html?view=shop';
+      return;
+    }
+
+    const {step, word, questions} = mission;
+    element('h2', (step + 1) + ' / 4 · ' + levels[step]);
+    const clue = step === 0 ? word.w : step === 1 ? '영어 발음을 듣고 알맞은 단어를 고르세요.'
+      : step === 2 ? word.w.replace(new RegExp(questions[step].answer, 'i'), '___') : word.k;
+    element('p', clue).className = 'adventure-clue';
+    if (step === 1 || step === 3) button('🔊 영어 발음 듣기', () => speak(word.w));
+
+    async function submit(value) {
+      const result = await game.answer(date, step, value);
+      if (result.stale) return render();
+      engine.record(result.id, result.correct, 'mission-' + (step + 1),
+        step === 3 ? result.expected : undefined, step === 3 ? value : undefined);
+      if (result.complete) window.waEvent?.('reward');
+      else window.waSound?.(result.correct);
+      status.textContent = result.complete ? '오늘의 스탬프 1개를 받았어요!'
+        : result.correct ? '정답이에요!' : '한 번 더 도전해 봐요.';
+      if (result.correct) {
+        render();
+        content.querySelector('h2')?.focus();
+      }
+    }
+
+    const question = questions[step];
+    if (question.choices) {
+      const group = element('div', '');
+      group.className = 'adventure-choices';
+      for (const value of question.choices) button(value, () => submit(value), group);
+    } else {
+      const form = element('form', '');
+      const label = element('label', '영어 철자 ', form);
+      const field = element('input', '', label);
+      field.required = true;
+      field.maxLength = Math.max(100, question.answer.length);
+      field.autocomplete = 'off';
+      field.autocapitalize = 'none';
+      field.spellcheck = false;
+      const send = element('button', '확인', form);
+      form.onsubmit = event => {
+        event.preventDefault();
+        run(() => submit(field.value), send);
+      };
+    }
+  }
+
+  function history(state, parent = false) {
+    element('h2', '보상 신청·지급 이력');
+    if (!state.requests.length) element('p', '아직 신청한 보상이 없어요.');
+    for (const item of [...state.requests].reverse()) {
+      const row = element('article', '');
+      element('strong', item.name + ' · 스탬프 ' + item.cost + '개', row);
+      element('p', labels[item.status] + ' · 신청 ' + new Date(item.requestedAt).toLocaleString('ko-KR'), row);
+      for (const [key, label] of [['approvedAt', '승인'], ['paidAt', '지급'], ['declinedAt', '반려']]) {
+        if (item[key]) element('p', label + ' ' + new Date(item[key]).toLocaleString('ko-KR'), row);
+      }
+      if (!parent || !['pending', 'approved'].includes(item.status)) continue;
+      const change = next => async () => {
+        await parentUpdate(data => game.transition(data, item.id, next));
+        if (next === 'paid') window.waEvent?.('reward');
+        render();
+      };
+      button(item.status === 'pending' ? '승인' : '지급 완료',
+        change(item.status === 'pending' ? 'approved' : 'paid'), row);
+      button('반려하고 스탬프 돌려주기', change('declined'), row);
+    }
+  }
+
+  function renderShop(state) {
+    element('h2', '사용 가능한 스탬프 ' + game.balance(state) + '개');
+    element('p', '신청하면 스탬프가 차감돼요. 부모님이 반려하면 다시 돌아와요.');
+    for (const reward of state.rewards.filter(r => r.active)) {
+      const row = element('article', '');
+      element('strong', reward.name + ' · 스탬프 ' + reward.cost + '개', row);
+      const request = button('신청', async () => {
+        await game.request(reward.id);
+        status.textContent = '부모님께 보상을 신청했어요.';
+        render();
+      }, row);
+      request.disabled = !state.pin || game.balance(state) < reward.cost
+        || state.requests.some(r => r.rewardId === reward.id && ['pending', 'approved'].includes(r.status));
+    }
+    if (!state.pin) element('p', '보상을 신청하려면 부모님이 먼저 PIN을 설정해 주세요.');
+    history(state);
+    element('a', '부모 관리').href = 'adventure.html?view=parent';
+  }
+
+  function pinForm(label, action, confirmPin = false) {
+    const form = element('form', '');
+    const createField = text => {
+      const field = element('input', '', element('label', text, form));
+      field.type = 'password';
+      field.inputMode = 'numeric';
+      field.pattern = '[0-9]{4,8}';
+      field.required = true;
+      field.autocomplete = confirmPin ? 'new-password' : 'current-password';
+      return field;
+    };
+    const field = createField(label + ' ');
+    const confirm = confirmPin ? createField('PIN 확인 ') : null;
+    const send = element('button', label, form);
+    form.onsubmit = event => {
+      event.preventDefault();
+      const pin = field.value;
+      if (confirm && confirm.value !== pin) {
+        status.textContent = 'PIN 확인 값이 달라요.';
+        return;
+      }
+      form.reset();
+      run(() => action(pin), send);
+    };
+  }
+
+  function unlock(pin) {
+    parentSession = pin.hash;
+    clearTimeout(sessionTimer);
+    sessionTimer = setTimeout(() => {
+      parentSession = null;
+      render();
+    }, 5 * 60 * 1000);
+  }
+
+  function parentUpdate(action) {
+    return game.update(state => {
+      if (!parentSession || state.pin?.hash !== parentSession) throw new Error('부모 PIN을 다시 입력해 주세요.');
+      action(state);
+    });
+  }
+
+  function rewardForm(reward) {
+    const form = element('form', '');
+    form.className = 'reward-form';
+    const name = element('input', '', element('label', '보상 이름 ', form));
+    name.value = reward?.name || '';
+    name.maxLength = 40;
+    name.required = true;
+    const cost = element('input', '', element('label', '스탬프 ', form));
+    cost.type = 'number';
+    cost.min = '1';
+    cost.max = '999';
+    cost.required = true;
+    cost.value = reward?.cost || 7;
+    const active = element('input', '', element('label', '상점에 표시 ', form));
+    active.type = 'checkbox';
+    active.checked = reward?.active ?? true;
+    const save = element('button', reward ? '저장' : '맞춤 보상 추가', form);
+    form.onsubmit = event => {
+      event.preventDefault();
+      run(async () => {
+        const title = name.value.trim();
+        const price = Number(cost.value);
+        if (!title || !game.costIsValid(price)) throw new Error('보상 이름과 스탬프 수를 확인해 주세요.');
+        await parentUpdate(state => {
+          const values = {name: title, cost: price, active: active.checked};
+          if (reward) Object.assign(state.rewards.find(r => r.id === reward.id), values);
+          else state.rewards.push({id: crypto.randomUUID(), ...values});
+        });
+        status.textContent = '보상을 저장했어요.';
+        render();
+      }, save);
+    };
+  }
+
+  function renderParent(state) {
+    if (!state.pin) {
+      element('p', '부모님이 사용할 PIN을 처음 한 번 설정해 주세요. 이 기기에서만 사용됩니다.');
+      pinForm('부모 PIN 설정', async value => {
+        const pin = await game.newPin(value);
+        await game.update(data => {
+          if (data.pin) throw new Error('이미 PIN이 설정되어 있어요.');
+          data.pin = pin;
+        });
+        unlock(pin);
+        render();
+      }, true);
+      return;
+    }
+
+    if (state.pin.hash !== parentSession) {
+      pinForm('부모 PIN 입력', async value => {
+        if (Date.now() < (state.pin.retryAt || 0)) throw new Error('잠시 후 PIN을 다시 입력해 주세요.');
+        const hash = await game.hashPin(value, state.pin.salt);
+        const valid = await game.update(data => {
+          if (data.pin.hash !== state.pin.hash) return false;
+          if (Date.now() < (data.pin.retryAt || 0)) return false;
+          if (hash === data.pin.hash) {
+            delete data.pin.failures;
+            delete data.pin.retryAt;
+            return true;
+          }
+          data.pin.failures = (data.pin.failures || 0) + 1;
+          if (data.pin.failures >= 5) data.pin.retryAt = Date.now() + 30000;
+          return false;
+        });
+        if (!valid) throw new Error('PIN을 확인해 주세요. 여러 번 틀리면 30초 후 다시 시도할 수 있어요.');
+        unlock(state.pin);
+        render();
+      });
+      return;
+    }
+
+    button('부모 화면 잠그기', () => {
+      parentSession = null;
+      clearTimeout(sessionTimer);
+      render();
+    });
+    history(state, true);
+    element('h2', '보상 설정');
+    state.rewards.forEach(rewardForm);
+    element('h2', '가족 맞춤 보상');
+    rewardForm();
+    element('h2', 'PIN 변경');
+    pinForm('새 부모 PIN 저장', async value => {
+      const pin = await game.newPin(value);
+      await parentUpdate(data => { data.pin = pin; });
+      unlock(pin);
+      status.textContent = 'PIN을 변경했어요.';
+      render();
+    }, true);
+    element('a', '학습 리포트').href = 'index.html#parent';
+  }
+
+  function render() {
+    content.replaceChildren();
+    const state = game.read();
+    if (view === 'shop') renderShop(state);
+    else if (view === 'parent') renderParent(state);
+    else renderMission(state);
+    content.querySelector('h2')?.setAttribute('tabindex', '-1');
+  }
+
+  byId('adventure-title').textContent = view === 'shop' ? '가족 보상 상점'
+    : view === 'parent' ? '부모 관리' : '오늘의 미션';
+  document.body.dataset.scene = ['shop', 'parent'].includes(view) ? 'shop' : 'study';
+  window.addEventListener('storage', event => {
+    if (event.key === 'wa-adventure-v22' && !busy) render();
+  });
+  try { render(); } catch (error) { status.textContent = error.message; }
+})();

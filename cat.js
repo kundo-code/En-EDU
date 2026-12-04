@@ -1,1 +1,70 @@
-(()=>{const K='wa-cat-v21',names=['루루','모모','밀키','코코'],colors=['#51433e','#e6a45d','#fff0d8','#92725a'];let s;try{s=JSON.parse(localStorage.getItem(K))}catch{}s=s||{cat:1,name:'모모',outfit:'',pets:0};const save=()=>localStorage.setItem(K,JSON.stringify(s));const hero=document.querySelector('.hero #fox');if(!hero)return;const files=['lulu.webp','momo.webp','milky.webp','coco.webp'];const frame=document.createElement('div');frame.style.cssText='position:relative;display:inline-block;width: min(180px, 100%);';const img=document.createElement('img');img.style.cssText='width:100%;display:block;border-radius:24px';const accessory=document.createElement('span');accessory.style.cssText='position:absolute;top:5%;left:50%;transform:translateX(-50%);font-size:34px;pointer-events:none';hero.after(frame);frame.append(img,accessory);hero.style.display='none';img.onload=()=>{hero.style.display='none';frame.style.display='inline-block'};img.onerror=()=>{hero.style.display='';frame.style.display='none'};const box=document.createElement('section');hero.closest('section').after(box);box.innerHTML='<h2>🐾 나의 고양이</h2><div id="cat-picks"></div><label>이름 <input id="cat-name" maxlength="20"></label><p><button id="cat-save">이름 저장</button> <button id="cat-pet">쓰다듬기</button></p><label>꾸미기 <select id="cat-outfit"><option value="">기본</option><option>🎀</option><option>🧣</option><option>👑</option></select></label><p id="cat-msg" role="status"></p>';const $=id=>document.getElementById(id);function render(){img.src=files[s.cat];img.alt=s.name;accessory.textContent=s.outfit;window.waCatRefresh?.();accessory.style.top=s.outfit==='🧣'?'70%':'5%';hero.querySelectorAll('[fill="#e6a45d"],[fill="#f1bb76"]').forEach(x=>{x.dataset.fur='1'});hero.querySelectorAll('[data-fur]').forEach(x=>x.setAttribute('fill',colors[s.cat]));$('cat-name').value=s.name;$('cat-outfit').value=s.outfit;hero.closest('section').querySelector('h1').textContent=s.name+'와 영어 모험을 떠나볼까?';$('cat-msg').textContent='교감 '+s.pets+'회 '+s.outfit;hero.setAttribute('aria-label',s.name);for(const b of $('cat-picks').children)b.setAttribute('aria-pressed',String(Number(b.dataset.cat)===s.cat))}names.forEach((n,i)=>{let b=document.createElement('button');const thumb=document.createElement('img');thumb.src=files[i];thumb.alt='';thumb.style.cssText='width:54px;height:54px;object-fit:contain;display:block;margin:auto';b.append(thumb,document.createTextNode(n));b.dataset.cat=i;b.onclick=()=>{s.cat=i;s.name=n;save();render()};$('cat-picks').append(b)});$('cat-save').onclick=()=>{s.name=$('cat-name').value.trim()||names[s.cat];save();render()};$('cat-outfit').onchange=()=>{s.outfit=$('cat-outfit').value;save();render()};function pet(){s.pets++;save();render();window.waEvent?.('pet');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)frame.animate?.([{transform:'scale(1)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],{duration:450});$('cat-msg').textContent='골골골! '+s.name+'가 좋아해요 ♥'}$('cat-pet').onclick=pet;frame.addEventListener('click',pet);hero.addEventListener('click',pet);render()})();
+(() => {
+  const key = 'wa-cat-v21';
+  const names = ['루루', '모모', '밀키', '코코'];
+  const files = ['lulu.webp', 'momo.webp', 'milky.webp', 'coco.webp'];
+  const hero = document.querySelector('.hero #fox');
+  if (!hero) return;
+
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+  const state = {cat: 1, name: '모모', outfit: '', pets: 0, ...saved};
+  const section = hero.closest('section');
+  const portrait = document.createElement('button');
+  portrait.type = 'button';
+  portrait.className = 'hero-portrait';
+  hero.after(portrait);
+  hero.hidden = true;
+  hero.style.display = 'none';
+  const box = document.createElement('section');
+  section.after(box);
+  box.innerHTML = '<h2>🐾 나의 고양이</h2><div id="cat-picks"></div><p><label>이름 <input id="cat-name" maxlength="20"></label> <button id="cat-save">이름 저장</button> <button id="cat-pet">쓰다듬기</button></p><label>꾸미기 <select id="cat-outfit"><option value="">기본</option><option>🎀</option><option>🧣</option><option>👑</option></select></label><p id="cat-msg" role="status"></p>';
+  const byId = id => document.getElementById(id);
+
+  function render() {
+    portrait.replaceChildren(window.waCatPortrait('clamp(110px, 22vw, 180px)'));
+    portrait.setAttribute('aria-label', state.name + ' 쓰다듬기');
+    section.querySelector('h1').textContent = state.name + '와 영어 모험을 떠나볼까?';
+    byId('cat-name').value = state.name;
+    byId('cat-outfit').value = state.outfit;
+    byId('cat-msg').textContent = '교감 ' + state.pets + '회';
+    for (const button of byId('cat-picks').children) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.cat) === state.cat));
+    }
+    window.waCatRefresh();
+  }
+
+  function change(values) {
+    try {
+      localStorage.setItem(key, JSON.stringify({...state, ...values}));
+      Object.assign(state, values);
+      render();
+      return true;
+    } catch {
+      byId('cat-msg').textContent = '고양이 설정을 저장하지 못했어요.';
+      return false;
+    }
+  }
+
+  names.forEach((name, i) => {
+    const button = document.createElement('button');
+    const image = document.createElement('img');
+    image.src = files[i];
+    image.alt = '';
+    image.width = 54;
+    image.height = 54;
+    image.style.cssText = 'display:block;object-fit:contain';
+    button.type = 'button';
+    button.append(image, document.createTextNode(name));
+    button.dataset.cat = i;
+    button.onclick = () => change({cat: i, name});
+    byId('cat-picks').append(button);
+  });
+  byId('cat-save').onclick = () => change({name: byId('cat-name').value.trim() || names[state.cat] || '모모'});
+  byId('cat-outfit').onchange = () => change({outfit: byId('cat-outfit').value});
+  function pet() {
+    if (change({pets: (Number(state.pets) || 0) + 1})) window.waEvent?.('pet');
+  }
+  portrait.onclick = pet;
+  byId('cat-pet').onclick = pet;
+  render();
+})();
