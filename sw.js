@@ -1,4 +1,4 @@
-const CACHE = 'word-adventure-v2.2-integration';
+const CACHE = 'word-adventure-v2.2-integration-2';
 const CORE = [
   './', './index.html', './school.html', './phonics.html', './register.js', './sound.js',
   './cat.js', './cat-motion.js', './music.js', './garden.mp3', './cozy.mp3',
@@ -39,7 +39,13 @@ self.addEventListener('activate', event => {
 
 async function serve(request, url) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request, {ignoreSearch: request.mode === 'navigate'});
+  let cached = await cache.match(request, {ignoreSearch: request.mode === 'navigate'});
+  if (!cached && request.mode === 'navigate') {
+    const scope = new URL(self.registration.scope);
+    const page = url.pathname.slice(scope.pathname.length).replace(/\/$/, '');
+    const html = './' + (page || 'index') + '.html';
+    if (CORE.includes(html)) cached = await cache.match(html);
+  }
   if (cached && request.headers.has('range') && /\/(garden|cozy)\.mp3$/.test(url.pathname)) {
     const bytes = await cached.arrayBuffer();
     const length = bytes.byteLength;

@@ -146,6 +146,8 @@ test('versioned service worker caches real core assets and serves offline naviga
     return response;
   }
   assert.match(await (await request('adventure.html?view=parent', 'navigate')).text(), /오늘의 미션/);
+  assert.match(await (await request('adventure?view=shop', 'navigate')).text(), /오늘의 미션/);
+  assert.equal((await request('school', 'navigate')).status, 200);
   for (const scene of ['garden', 'study', 'map', 'shop']) assert.equal((await request('scenes/' + scene + '.webp')).status, 200);
   const audio = await request('garden.mp3', 'same-origin', {range: 'bytes=0-19'});
   assert.equal(audio.status, 206);

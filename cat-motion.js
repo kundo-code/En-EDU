@@ -53,7 +53,8 @@
   window.waCatReact = type => {
     if (!messages[type]) return;
     window.waCatRefresh();
-    const el = document.querySelector('.hero-portrait .cat-portrait,.wa-companion .cat-portrait,#wa-growth .cat-portrait');
+    const el = document.querySelector('.hero-portrait .cat-portrait')
+      || document.querySelector('.wa-companion .cat-portrait') || document.querySelector('#wa-growth .cat-portrait');
     if (!el) return;
     const host = el.closest('.hero,.wa-companion,#wa-growth');
     let caption = host.querySelector('.cat-caption');
@@ -87,7 +88,7 @@
     const banner = document.querySelector('.adventure-banner');
     if (banner) banner.after(companion);
     else host.prepend(companion);
-    document.body.classList.toggle('wa-study', /(?:school|phonics|smart|library)\.html$/.test(location.pathname));
+    document.body.classList.toggle('wa-study', /\/(?:school|phonics|smart|library)(?:\.html)?\/?$/.test(location.pathname));
   }
   window.waCatRefresh();
   document.addEventListener('visibilitychange', () => {
