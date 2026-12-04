@@ -46,3 +46,55 @@ body.wa-study .wa-companion { background:linear-gradient(90deg,#fff1d8a8,#fff1d8
 .wa-companion .wa-companion-pet { border:0; padding:0; background:transparent; cursor:pointer; }
 @keyframes wa-breathe { 50% { transform:scale(1.025,.98); } }
 @media(prefers-reduced-motion:reduce) { .cat-portrait img { animation:none; } }
+
+.family-shop .adventure-banner h1 {
+  justify-self: center;
+  padding: .35em .7em;
+  border: 3px solid #ffb7cb;
+  border-radius: 1em;
+  background: linear-gradient(#d33970, #a71947);
+  color: white;
+  font-size: clamp(1.4rem, 5vw, 2.3rem);
+  text-align: center;
+  text-shadow: 0 2px #781138;
+}
+.family-shop .adventure-panel { background: #fffae9; }
+.shop-wallet { text-align: center; color: #67243a; }
+.shop-wallet h2 { margin: .35em 0; }
+.shop-wallet p { margin-top: .25em; }
+.shop-collection {
+  margin: 1.35rem 0;
+  padding: 0 .4rem .55rem;
+  border: 2px solid #efb66f;
+  border-radius: 1.15rem;
+  background: #fff5df;
+}
+.shop-collection h2 {
+  width: fit-content;
+  margin: -.6rem 0 .3rem;
+  padding: .35em .65em;
+  border-radius: 1em;
+  background: #a42772;
+  color: white;
+  font-size: clamp(.95rem, 3vw, 1.2rem);
+}
+.shop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shop-grid article {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: .4rem .23rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.shop-grid article:not(:first-child) { border-inline-start: 1px solid #efd0a6; }
+.shop-grid h3 { margin: .25rem 0; font-size: clamp(.8rem, 2.35vw, 1.06rem); }
+.shop-grid small { color: #674d3e; font-size: .72rem; }
+.shop-icon { font-size: clamp(1.55rem, 5vw, 2.7rem); }
+.shop-price { margin-top: auto; padding-top: .35rem; color: #742e36; }
+.shop-grid button { margin: .3rem 0 0; min-height: 44px; }

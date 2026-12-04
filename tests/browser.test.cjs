@@ -46,7 +46,7 @@ test('mobile browser preserves legacy state, completes a mission and runs offlin
     await page.getByRole('button', {name: '확인', exact: true}).click();
     await page.getByRole('heading', {name: '오늘의 미션 완료'}).waitFor();
     await page.getByRole('link', {name: '가족 보상 상점으로 가기'}).click();
-    await page.getByRole('heading', {name: '사용 가능한 스탬프 1개'}).waitFor();
+    await page.getByRole('heading', {name: '⭐ 10 포인트'}).waitFor();
     await page.screenshot({path: 'test-screens/rewards-mobile.png'});
 
     for (const [key, value] of Object.entries(old)) {
@@ -56,7 +56,7 @@ test('mobile browser preserves legacy state, completes a mission and runs offlin
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     await context.setOffline(true);
     await page.goto(root + '/adventure?view=shop');
-    await page.getByRole('heading', {name: '사용 가능한 스탬프 1개'}).waitFor();
+    await page.getByRole('heading', {name: '⭐ 10 포인트'}).waitFor();
     await page.goto(root + '/school');
     await page.getByText('WORD ADVENTURE', {exact: false}).first().waitFor();
     const range = await page.evaluate(async () => {
@@ -79,7 +79,7 @@ test('cat reactions animate and background music plays independently of effects'
       window.Audio = new Proxy(AudioConstructor, {
         construct(target, args) {
           const audio = Reflect.construct(target, args);
-          window.testBackgroundMusic = audio;
+          if (/^(cozy|garden)\.mp3$/.test(args[0])) window.testBackgroundMusic = audio;
           return audio;
         }
       });
