@@ -35,6 +35,7 @@
     window.speechSynthesis?.cancel();app.replaceChildren();
     action('← 지도',()=>{window.speechSynthesis?.cancel();home();});
     node('p',`${idx+1}${count>1?'–'+(idx+count):''} / ${queue.length} · UNIT ${queue[idx].u}`);
+    const progress=node('progress','');progress.max=queue.length;progress.value=idx;progress.setAttribute('aria-label','연습 진행률');progress.style.width='100%';
     const box=node('section','');box.className='panel';box.id='practice-game';node('h2',title,box);return box;
   }
   function onward(count,box){

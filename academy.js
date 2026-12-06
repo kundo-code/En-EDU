@@ -74,7 +74,8 @@
         summary.textContent = selectedMode === 'test' ? `철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : !selectedGames.length ? '게임 방식을 하나 이상 선택해 주세요.' : `${selectedGames.length}가지 방식 섞어서 · ${count}개 단어 중 ${questionCount==='all'?count:questionCount}문제 · 정답마다 보석 10개`;
       if(selectedMode==='practice' && selectedGames.includes('sentence')) {
           const available=scoped.filter(w=>window.WAPracticeSentence(w)).length;
-          summary.textContent+=` · 문장 듣기 가능 단어 ${available}개 (문장이 있는 단어만 출제)`;
+          if(selectedGames.length===1)summary.textContent=`문장 듣기 ${questionCount==='all'?available:Math.min(Number(questionCount),available)}문제 · 선택 UNIT에서 이용 가능한 예문 ${available}개 · 정답마다 보석 10개`;
+          else summary.textContent+=` · 문장 듣기 가능 단어 ${available}개 (문장이 있는 단어만 출제)`;
         }
       } catch(e) {summary.textContent = e.message;}
     };

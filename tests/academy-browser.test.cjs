@@ -184,7 +184,7 @@ test('sentence listening auto-speaks full sentences, slow replay, scoring and of
  let expected=await page.evaluate(()=>WAPracticeSentence(queue[idx]));
  assert.equal(await page.evaluate(()=>spoken[0].text),expected.en);
  assert.equal(await page.locator('#practice-game details p').isVisible(),false);
- await page.getByRole('button',{name:'🐢 느리게 듣기'}).click();assert.equal(await page.evaluate(()=>spoken.at(-1).rate),0.6);
+ await page.getByRole('button',{name:'🐢 느리게 듣기'}).click();assert.ok(Math.abs(await page.evaluate(()=>spoken.at(-1).rate)-0.6)<0.0001);
  await page.screenshot({path:'test-screens/sentence-listening-mobile.png',fullPage:true});
  await page.locator('.sentence-choices').getByRole('button',{name:expected.ko,exact:true}).click();
  assert.equal(await page.evaluate(()=>WAAdventure.gems()),10);
