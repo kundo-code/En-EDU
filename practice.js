@@ -25,11 +25,11 @@
   const app=document.getElementById('app');
   const node=(tag,text,parent=app)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;};
   const action=(text,fn,parent=app)=>{const b=node('button',text,parent);b.type='button';b.onclick=fn;return b;};
-  function record(word,ok) {
+  function record(word,ok,feedbackSound=true) {
     const stats=state.stats[word.id]||{right:0,wrong:0,recovered:true};
     if(ok){score++;state.xp+=10;stats.right++;stats.recovered=true;}
     else {stats.wrong++;stats.recovered=false;miss.push(word);}
-    state.stats[word.id]=stats;save();window.waSound?.(ok);window.waGrowthAnswer?.(ok);window.waSmartRecord?.('s'+word.id,ok,word.practiceMode);
+    state.stats[word.id]=stats;save();if(feedbackSound)window.waSound?.(ok);else window.waCatReact?.(ok?'right':'wrong');window.waGrowthAnswer?.(ok);window.waSmartRecord?.('s'+word.id,ok,word.practiceMode);
   }
   function frame(title,count=1){
     window.speechSynthesis?.cancel();app.replaceChildren();
@@ -69,7 +69,8 @@
       const [a,b]=selected;
       if(a.id===b.id){
         done.add(a.id);
-        if(!wrong.has(a.id))record(a,true);else window.waSound?.(true);
+        if(!wrong.has(a.id))record(a,true,false);else window.waCatReact?.('right');
+        speak(a.w);
         cards.forEach(col=>{const card=col.get(a.id);card.disabled=true;card.classList.add('matched');card.setAttribute('aria-pressed','false');});
         feedback.textContent=wrong.has(a.id)?'잘 연결했어요! 이 단어는 오답 복습에서 다시 만나요.':'잘 연결했어요! +10 보석';
       }else{
@@ -89,13 +90,20 @@
     if(!sentence)throw Error('문장 데이터가 없는 단어입니다.');
     const box=frame('문장을 듣고 알맞은 뜻을 골라요');let answered=false;
     const status=node('p','먼저 영어 문장을 들어 보세요.',box);status.setAttribute('role','status');
-    function play(rate=0.85){
+    let playback=0, utteranceRef;
+    function play(rate=1){
       if(!window.speechSynthesis){status.textContent='이 기기는 음성을 지원하지 않아요. 아래 문장 보기로 공부해 주세요.';return;}
-      window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(sentence.en);utterance.lang='en-US';utterance.rate=rate;
-      utterance.onerror=()=>{if(status.isConnected)status.textContent='소리가 안 들리면 다시 듣기를 누르거나 문장 보기를 열어 주세요.';};
+      const token=++playback;window.waStop?.();
+      window.speechSynthesis.cancel();window.speechSynthesis.resume();
+      const utterance=new SpeechSynthesisUtterance(sentence.en);utteranceRef=utterance;
+      utterance.lang='en-US';utterance.rate=rate;
+      const voice=window.speechSynthesis.getVoices().find(v=>v.lang==='en-US');if(voice)utterance.voice=voice;
+      status.textContent=rate===0.5?'0.5배속으로 듣고 있어요.':'1배속으로 듣고 있어요.';
+      utterance.onend=()=>{if(token===playback){utteranceRef=null;if(status.isConnected&&!answered)status.textContent='알맞은 뜻을 골라 주세요.';}};
+      utterance.onerror=event=>{if(token===playback && !['canceled','interrupted'].includes(event.error) && status.isConnected && !answered)status.textContent='소리가 안 들리면 다시 듣기를 누르거나 문장 보기를 열어 주세요.';};
       window.speechSynthesis.speak(utterance);
     }
-    action('🔊 다시 듣기',()=>play(),box);action('🐢 느리게 듣기',()=>play(0.6),box);
+    action('🔊 다시 듣기',()=>play(),box);action('🐢 느리게 듣기 · 0.5배속',()=>play(0.5),box);
     const text=node('details','',box);node('summary','지금 들을 수 없어요 · 문장 보기',text);node('p',sentence.en,text);
     const opts=node('div','',box);opts.className='sentence-choices';
     const scoped=pool.map(w=>window.WAPracticeSentence(w)).filter(Boolean);

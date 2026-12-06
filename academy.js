@@ -1,7 +1,7 @@
 (() => {
   const game = window.WAAdventure, exam = window.WAAcademy;
   const app = document.getElementById('app');
-  let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write'], questionCount = '20', busy = false;
+  let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write','match','sentence'], questionCount = '20', busy = false;
   const originalHome = home;
   const originalResult = result;
   result = function () {

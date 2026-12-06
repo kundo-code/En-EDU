@@ -1,4 +1,4 @@
-const CACHE = 'word-adventure-v2.5-practice-1';
+const CACHE = 'word-adventure-v2.5-practice-audio-1';
 const CORE = [
   './practice.js', './academy.js', './academy-state.js', './academy-data.js', './academy.css', './', './index.html', './school.html', './phonics.html', './register.js', './sound.js',
   './sfx/alexzavesa-water-drop-tap-4-463593.mp3',
