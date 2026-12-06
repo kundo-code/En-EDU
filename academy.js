@@ -3,6 +3,12 @@
   const app = document.getElementById('app');
   let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write'], questionCount = '10', busy = false;
   const originalHome = home;
+  const originalResult = result;
+  result = function () {
+    originalResult();
+    const again = button('새 문제로 계속 연습', () => {pool=exam.pool(W,from,to);startPractice(pool);});
+    again.className='primary';
+  };
   const el = (tag, text, parent = app) => {const node = document.createElement(tag); node.textContent = text; parent.append(node); return node;};
   const button = (label, action, parent = app) => {
     const node = el('button', label, parent); node.type = 'button';
@@ -29,7 +35,7 @@
     const section = app.querySelector('section:nth-of-type(2)'); section.replaceChildren(); section.classList.add('academy-setup');
     el('h2', '나에게 맞는 학원 모험', section);
     const tracks=el('div','',section);tracks.className='academy-tracks';
-    for(const [value,label] of [['practice','🎮 자유 연습'],['test','📝 학원 시험처럼 테스트']]){
+    for(const [value,label] of [['practice','🎮 자유 연습'],['test','📝 학원 시험 테스트']]){
       const choice=el('label','',tracks); const input=el('input','',choice);
       input.type='radio';input.name='academy-track';input.value=value;input.checked=selectedMode===value;
       el('span',label,choice);input.onchange=()=>{selectedMode=value;refresh();};
@@ -57,7 +63,7 @@
         if(countControl.selectedOptions[0]?.disabled)countControl.value='all';
         questionCount=countControl.value;
         const qs = exam.questions(W,from,to);
-        summary.textContent = selectedMode === 'test' ? `철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : !selectedGames.length ? '게임 방식을 하나 이상 선택해 주세요.' : `${selectedGames.length}가지 방식 섞어서 · ${count}개 단어 중 ${questionCount==='all'?count:questionCount}문제 · 가족 포인트 없는 연습`;
+        summary.textContent = selectedMode === 'test' ? `철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : !selectedGames.length ? '게임 방식을 하나 이상 선택해 주세요.' : `${selectedGames.length}가지 방식 섞어서 · ${count}개 단어 중 ${questionCount==='all'?count:questionCount}문제 · 정답마다 보석 10개`;
       } catch(e) {summary.textContent = e.message;}
     };
     [low,high,countControl].forEach(n=>n.onchange=refresh); refresh();
@@ -66,7 +72,7 @@
       else {pool=exam.pool(W,from,to); startPractice(pool);}
     },section).className='primary';
     el('p','테스트는 모두 작성한 뒤 채점해요. 철자는 대소문자·관사 a/an·동사 앞 to를 허용해요. 품사는 n./v./adj. 또는 명사/동사/형용사로 써도 돼요.',section).className='muted';
-    el('p','테스트 정답당 보석 10개 · 같은 날 같은 문항은 한 번만 지급 · 오답 재도전은 보상 없는 연습',section).className='muted';
+    el('p','시험 정답당 보석 20개 · 같은 날 같은 문항은 한 번만 지급 · 오답 재도전은 보상 없는 연습',section).className='muted';
     const wallet=game.read().testEconomy;
     if(wallet.draft) {
       el('p',`작성 중: UNIT ${wallet.draft.from}–${wallet.draft.to}`,section);
@@ -80,7 +86,7 @@
       for(const w of words){const row=el('article','');row.className='panel';el('strong',w.w+' · '+w.k,row);button('🔊 '+w.w+' 듣기',()=>speak(w.w),row);}
     },section);
     button('연습 오답 복습',()=>{const items=weak().filter(w=>w.u>=from&&w.u<=to);if(!items.length)throw Error('선택 범위에 복습할 오답이 없어요.');pool=exam.pool(W,from,to);startPractice(items);},section);
-    el('a','💎 테스트 보석 '+wallet.gems+'개 · 가족 상점에서 포인트로 전환',section).href='adventure.html?view=shop';
+    el('a','💎 보석 '+game.gems()+'개 · 가족 상점에서 포인트로 전환',section).href='adventure.html?view=shop';
   };
   function startPractice(words) {
     if(!selectedGames.length)throw Error('게임 방식을 하나 이상 선택해 주세요.');
@@ -128,7 +134,7 @@
   function renderResult(result){
     heading('테스트 결과');
     el('p',`${result.score} / ${result.questions.length} 정답 · ${Math.round(result.score/result.questions.length*100)}점`).className='stat';
-    el('p',`이번에 받은 테스트 보석 ${result.gems}개 · 잔액 ${game.read().testEconomy.gems}개`);
+    el('p',`이번에 받은 보석 ${result.gems}개 · 잔액 ${game.gems()}개`);
     el('p','같은 날 이미 보상받은 문항과 오답 연습은 보석이 추가되지 않아요.').className='muted';
     result.results.forEach((q,i)=>{
       const row=el('article','');row.className='test-review'+(q.correct?'':' wrong');

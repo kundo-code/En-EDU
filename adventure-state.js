@@ -59,6 +59,21 @@
     state.testEconomy ??= {legacyCredit: Object.values(state.missions).filter(m => m.step === 4).length,
       gems: 0, credits: 0, claims: {}, conversions: [], tests: [], draft: null,
       gemsPerExchange: 100};
+    state.testEconomy.growthSpent ??= 0;
+    // One-time price revision. Existing requests retain their original cost.
+    if (!state.rewardPricesV2) {
+      const prices = {'cash-1000':100,'cash-2000':200,'cash-3000':300,'cash-5000':500,
+        'cat-cafe':2000,'park':4000,'sauna':1500,
+        'movie':1500,'outing':3000,'camp':5000,'board':50,'cook':1000,'craft':1500,
+        'dinner':100,'weekend':150,'day-plan':200,'book':1500,'hobby':2500,'tools':1000,
+        'stationery':300,'snack':500,'accessory':1000,'party':3000,'theme':4000,'special-gift':5000};
+      for (const reward of state.rewards) {
+        const price = prices[reward.id] ?? prices[reward.id.replace('family-v1-', '')];
+        if (price) reward.cost = price / 10;
+        if (reward.id === 'park') reward.active = true;
+      }
+      state.rewardPricesV2 = true;
+    }
     return state;
   }
 
@@ -89,7 +104,7 @@
   function makeMission(words, stats) {
     const eligible = words.filter(w => typeof w.w === 'string' && /[a-z]/i.test(w.w)
       && typeof w.k === 'string' && w.k.trim());
-    const recent = new Set(Object.values(read().missions).slice(-7).map(m => m.word.id));
+    const recent = new Set(Object.values(read().missions).slice(-7).map(m => m.word?.id));
     const fresh = eligible.filter(w => !recent.has(w.id));
     const pool = shuffle(fresh.length ? fresh : eligible);
     const word = pool.sort((a, b) => Number(stats[b.id]?.due <= Date.now())
@@ -113,14 +128,18 @@
 
   function answer(date, step, value) {
     return update(state => {
-      if (window.WA2.day() !== date) throw new Error('날짜가 바뀌었어요. 오늘의 미션을 시작해 주세요.');
+      if (window.WA2.day() !== date.split('#')[0]) throw new Error('날짜가 바뀌었어요. 오늘의 미션을 시작해 주세요.');
       const mission = state.missions[date];
       if (!mission || mission.step !== step || step >= 4) return {stale: true};
       const expected = mission.questions[step].answer;
       const correct = normalize(value) === normalize(expected);
       mission.attempts++;
-      if (correct) mission.step++;
-      return {correct, expected, id: mission.word.id, complete: mission.step === 4};
+      let earned = 0;
+      if (correct) {
+        mission.step++;
+        if (!mission.revealed) {earned = 10; state.testEconomy.gems += earned;}
+      }
+      return {correct, expected, earned, id: mission.word.id, complete: mission.step === 4};
     });
   }
 
@@ -139,12 +158,44 @@
     });
   }
 
+  function gems(state = read()) {
+    let growth = {};
+    try { growth = JSON.parse(localStorage.getItem('wa-growth-v13')) || {}; } catch {}
+    return Math.max(0, (Number(growth.gems) || 0) - state.testEconomy.growthSpent) + state.testEconomy.gems;
+  }
+
+  function nextMission(date, expectedKey, words, stats) {
+    return update(state => {
+      if (date !== window.WA2.day()) throw Error('날짜가 바뀌었어요. 오늘의 미션을 열어 주세요.');
+      const current = state.activeMissions?.[date] || date;
+      if (current !== expectedKey || state.missions[current]?.step !== 4) return {stale:true};
+      const round = Number(current.split('#')[1] || 1) + 1;
+      const key = date + '#' + round;
+      state.missions[key] = makeMission(words, stats);
+      state.activeMissions ??= {}; state.activeMissions[date] = key;
+      return {key};
+    });
+  }
+
+  function revealSpelling(key, finish = false) {
+    return update(state => {
+      if (key.split('#')[0] !== window.WA2.day()) throw Error('날짜가 바뀌었어요. 오늘의 미션을 열어 주세요.');
+      const mission = state.missions[key];
+      if (!mission || mission.step !== 3) return {stale:true};
+      mission.revealed = true;
+      if (finish) {mission.step = 4; mission.skipped = true;}
+      return {answer: mission.questions[3].answer};
+    });
+  }
+
   function exchange() {
     return update(state => {
       const wallet = state.testEconomy;
       const amount = wallet.gemsPerExchange;
-      if (!Number.isInteger(amount) || amount < 1 || wallet.gems < amount) throw new Error('전환할 테스트 보석이 부족해요.');
-      wallet.gems -= amount;
+      if (!Number.isInteger(amount) || amount < 1 || gems(state) < amount) throw new Error('전환할 보석이 부족해요.');
+      const fromWallet = Math.min(wallet.gems, amount);
+      wallet.gems -= fromWallet;
+      wallet.growthSpent += amount - fromWallet;
       wallet.credits += 1; // Internal legacy accounting unit = 10 family points.
       wallet.conversions.push({id: crypto.randomUUID(), at: Date.now(), gems: amount, points: 10});
     });
@@ -173,5 +224,5 @@
     return {salt, hash: await hashPin(pin, salt)};
   }
 
-  window.WAAdventure = {exchange, collections, pointsPerStamp, read, update, balance, makeMission, answer, request, transition, hashPin, newPin, costIsValid};
+  window.WAAdventure = {gems, nextMission, revealSpelling, exchange, collections, pointsPerStamp, read, update, balance, makeMission, answer, request, transition, hashPin, newPin, costIsValid};
 })();

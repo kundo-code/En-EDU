@@ -40,28 +40,28 @@ test('draft resumes; incomplete submissions do not pay; simultaneous submissions
   await assert.rejects(exam.submit(draft.id,['excited']),/빈칸/);
   const values=draft.questions.map(q=>q.answer);
   const results=await Promise.all([exam.submit(draft.id,values),exam.submit(draft.id,values)]);
-  assert.equal(results[0].score,15);assert.equal(game.read().testEconomy.gems,150);assert.equal(game.read().testEconomy.tests.length,1);
+  assert.equal(results[0].score,15);assert.equal(game.read().testEconomy.gems,300);assert.equal(game.read().testEconomy.tests.length,1);
   const again=await exam.start(words,1,2);assert.equal((await exam.submit(again.id,values)).gems,0);
   const retry=await exam.start(words,1,2,draft.questions);assert.equal((await exam.submit(retry.id,values)).gems,0);
 });
-test('legacy points and records survive; new daily missions do not pay; exchange deducts only test gems exactly once',async()=>{
+test('legacy points, growth gems and test gems share a spendable balance without rewriting legacy records',async()=>{
   const legacy={missions:{old:{step:4}},requests:[],pin:null,rewards:[]};
-  const {game,exam,store}=setup({'wa-adventure-v22':JSON.stringify(legacy),'wa-growth-v13':'{"gems":900}','school200-v1':'{"xp":400}'});
+  const {game,exam,store}=setup({'wa-adventure-v22':JSON.stringify(legacy),'wa-growth-v13':'{"gems":90}','school200-v1':'{"xp":400}'});
   assert.equal(game.balance(game.read()),1);
   await game.update(s=>{s.missions.new={step:4};});assert.equal(game.balance(game.read()),1);
   await assert.rejects(game.exchange(),/부족/);
-  const draft=await exam.start(words,1,2);await exam.submit(draft.id,draft.questions.map(q=>q.answer));
+  await game.update(s=>{s.testEconomy.gems=60;});
   const calls=await Promise.allSettled([game.exchange(),game.exchange()]);
   assert.equal(calls.filter(c=>c.status==='fulfilled').length,1);
-  assert.equal(game.read().testEconomy.gems,50);assert.equal(game.balance(game.read()),2);
-  assert.equal(game.read().testEconomy.conversions.length,1);
-  assert.equal(store.get('wa-growth-v13'),'{"gems":900}');assert.equal(store.get('school200-v1'),'{"xp":400}');
+  assert.equal(game.gems(),50);assert.equal(game.read().testEconomy.growthSpent,40);
+  assert.equal(game.balance(game.read()),2);assert.equal(game.read().testEconomy.conversions.length,1);
+  assert.equal(store.get('wa-growth-v13'),'{"gems":90}');assert.equal(store.get('school200-v1'),'{"xp":400}');
 });
 test('overlapping UNIT ranges do not duplicate paid question keys',async()=>{
   const {exam,game}=setup();const first=await exam.start(words,1,2);await exam.submit(first.id,first.questions.map(q=>q.answer));
   const count=Object.keys(game.read().testEconomy.claims).length;
   const next=await exam.start(words,1,1);const before=game.read().testEconomy.claims;
   const newKeys=next.questions.filter(q=>!Object.keys(before).some(k=>k.endsWith(':'+q.key))).length;
-  const result=await exam.submit(next.id,next.questions.map(q=>q.answer));assert.equal(result.gems,newKeys*10);
+  const result=await exam.submit(next.id,next.questions.map(q=>q.answer));assert.equal(result.gems,newKeys*20);
   assert.equal(Object.keys(game.read().testEconomy.claims).length,count+newKeys);
 });

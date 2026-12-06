@@ -68,7 +68,7 @@ test('four stages use one word, retry holds progress, reload resumes, concurrent
 test('reward defaults, PIN hash, approval, payment, decline refund, and duplicate request protection', async () => {
   const {game} = harness();
   assert.deepEqual(Array.from(game.read().rewards.filter(r => r.active && !r.category), r => [r.name, r.cost]),
-    [['용돈 1,000원', 7], ['고양이 카페', 7]]);
+    [['용돈 1,000원', 10], ['고양이 카페', 200], ['놀이공원',400]]);
   assert.equal(game.read().rewards.length, 25);
   await assert.rejects(game.request('cash-1000'), /PIN/);
   await assert.rejects(game.newPin('123'), /4~8/);
@@ -78,7 +78,7 @@ test('reward defaults, PIN hash, approval, payment, decline refund, and duplicat
   assert.notEqual(await game.hashPin('4728', pin.salt), pin.hash);
   await game.update(state => {
     state.pin = pin;
-    state.testEconomy.credits = 14;
+    state.testEconomy.credits = 210;
   });
   await game.request('cash-1000');
   await assert.rejects(game.request('cash-1000'), /처리 중/);
@@ -86,14 +86,14 @@ test('reward defaults, PIN hash, approval, payment, decline refund, and duplicat
   await assert.rejects(game.update(s => game.transition(s, first.id, 'paid')), /이미 처리/);
   await game.update(s => game.transition(s, first.id, 'approved'));
   await game.update(s => game.transition(s, first.id, 'paid'));
-  assert.equal(game.balance(game.read()), 7);
+  assert.equal(game.balance(game.read()), 200);
   assert.ok(game.read().requests[0].paidAt);
   await game.request('cat-cafe');
   const second = game.read().requests[1];
   assert.equal(game.balance(game.read()), 0);
   await assert.rejects(game.request('cash-1000'), /포인트/);
   await game.update(s => game.transition(s, second.id, 'declined'));
-  assert.equal(game.balance(game.read()), 7);
+  assert.equal(game.balance(game.read()), 200);
 });
 
 test('existing XP, custom library, growth, character, events and sound settings remain byte-for-byte intact', async () => {
@@ -155,7 +155,7 @@ test('versioned service worker caches real core assets and serves offline naviga
   assert.equal((await request('garden.mp3', 'same-origin', {range: 'bytes=invalid'})).status, 416);
 });
 
-test('family catalog preserves legacy requests and customized prices', async () => {
+test('repricing preserves existing requests and subsequent parent price edits', async () => {
   const key = 'wa-adventure-v22';
   const state = {
     missions: {today: {step: 4}}, pin: null,
@@ -164,11 +164,36 @@ test('family catalog preserves legacy requests and customized prices', async () 
   };
   const {game} = harness({[key]: JSON.stringify(state)});
   assert.equal(game.balance(game.read()), 0);
-  assert.equal(game.read().rewards.find(r => r.id === 'cash-1000').cost, 9);
+  assert.equal(game.read().rewards.find(r => r.id === 'cash-1000').cost, 10);
   assert.equal(game.collections.length, 6);
   assert.equal(game.read().rewards.filter(r => r.category).length, 18);
   const reward = game.read().rewards.find(r => r.id === 'family-v1-dinner');
-  assert.equal(reward.cost * game.pointsPerStamp, 30);
+  assert.equal(reward.cost * game.pointsPerStamp, 100);
   await game.update(s => { s.rewards.find(r => r.id === reward.id).active = false; });
   assert.equal(game.read().rewards.find(r => r.id === reward.id).active, false);
+});
+
+test('successive daily missions retain progress and pay gems once per correct stage, never points', async()=>{
+ const {game,window,load}=harness();const date=window.WA2.day();
+ await game.update(s=>{s.missions[date]=game.makeMission(fixtures,{});});
+ for(let i=0;i<4;i++)await game.answer(date,i,game.read().missions[date].questions[i].answer);
+ assert.equal(game.gems(),40);assert.equal(game.balance(game.read()),0);
+ const next=await Promise.all([game.nextMission(date,date,fixtures,{}),game.nextMission(date,date,fixtures,{})]);
+ assert.equal(next.filter(r=>r.stale).length,1);
+ const reopened=load();const key=reopened.read().activeMissions[date];assert.equal(key,date+'#2');
+ assert.equal(reopened.read().missions[date].step,4);
+ for(let i=0;i<3;i++)await reopened.answer(key,i,reopened.read().missions[key].questions[i].answer);
+ const reveal=await reopened.revealSpelling(key);assert.ok(reveal.answer);
+ assert.equal((await reopened.answer(key,3,reveal.answer)).earned,0);
+ assert.equal(reopened.gems(),70);assert.equal(reopened.balance(reopened.read()),0);
+ await reopened.nextMission(date,key,fixtures,{});
+ assert.equal(Object.keys(reopened.read().missions).length,3);
+});
+test('reward repricing keeps request prices and user-created rewards intact and runs once',async()=>{
+ const {game}=harness({'wa-adventure-v22':JSON.stringify({missions:{},requests:[{id:'old',name:'고양이 카페',cost:7,status:'paid'}],pin:null,rewards:[{id:'cat-cafe',name:'고양이 카페',cost:7,active:true},{id:'custom-1',name:'우리집 보상',cost:13,active:true}]})});
+ await game.update(s=>{});assert.equal(game.read().requests[0].cost,7);
+ assert.equal(game.read().rewards.find(r=>r.id==='custom-1').cost,13);
+ assert.equal(game.read().rewards.find(r=>r.id==='cat-cafe').cost,200);
+ await game.update(s=>{s.rewards.find(r=>r.id==='cat-cafe').cost=210;});
+ assert.equal(game.read().rewards.find(r=>r.id==='cat-cafe').cost,210);
 });
