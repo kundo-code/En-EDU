@@ -9,6 +9,11 @@ test('mobile academy: range selection, autosave, wrong-answer retry, conversion 
   await page.screenshot({path:'test-screens/academy-map-mobile.png',fullPage:true});
   await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
   assert.equal(await page.locator('.test-paper input').count(),15);
+  const layout=await page.locator('.test-row').first().evaluate(row=>{
+    const [number,input,meaning]=[...row.children].map(n=>n.getBoundingClientRect());
+    return {aligned:Math.abs(number.y-meaning.y)<2, ordered:number.right<=input.x && input.right<=meaning.x};
+  });
+  assert.deepEqual(layout,{aligned:true,ordered:true});
   await page.locator('#answer-0').fill('exitide');
   await page.waitForFunction(()=>window.WAAdventure.read().testEconomy.draft.answers[0]==='exitide');
   await page.reload();await page.getByRole('button',{name:'작성 중인 테스트 이어하기'}).click();assert.equal(await page.locator('#answer-0').inputValue(),'exitide');
