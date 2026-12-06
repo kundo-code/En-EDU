@@ -48,6 +48,7 @@ test('mobile academy: range selection, autosave, wrong-answer retry, conversion 
 test('all practice modes honor selected UNIT range, parent PIN protects conversion settings',async()=>{
  const browser=await chromium.launch();try{
  const page=await browser.newPage();await page.goto(root+'/school.html');
+ for(const key of ['match','sentence'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
  const labels={meaning:'뜻 맞히기',listen:'듣고 단어 고르기',blank:'핵심 철자 찾기',write:'직접 철자 쓰기'};
  for(const mode of ['meaning','listen','blank','write','mix']){
  for(const [key,label] of Object.entries(labels))await page.getByRole('checkbox',{name:label,exact:true}).setChecked(mode==='mix'||key===mode);await page.getByLabel('시작 UNIT').selectOption('5');await page.getByLabel('끝 UNIT').selectOption('6');await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
@@ -69,7 +70,7 @@ test('world map highlights academy; multiple games and selectable counts drive a
  assert.equal(await feature.getAttribute('href'),'school.html');
  await page.screenshot({path:'test-screens/worldmap-academy-mobile.png',fullPage:true});
  await feature.click();
- for(const label of ['듣고 단어 고르기','핵심 철자 찾기'])await page.getByRole('checkbox',{name:label,exact:true}).uncheck();
+ for(const label of ['듣고 단어 고르기','핵심 철자 찾기','단어·뜻 짝짓기','문장 듣고 뜻 고르기'])await page.getByRole('checkbox',{name:label,exact:true}).uncheck();
  await page.getByLabel('연습 문제 수',{exact:false}).selectOption('15');
  await page.screenshot({path:'test-screens/practice-options-mobile.png',fullPage:true});
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
@@ -102,7 +103,7 @@ test('world map highlights academy; multiple games and selectable counts drive a
 test('answer reveal gives no gems; practice pays gems; next daily mission persists and exchange spends combined balance',async()=>{
  const browser=await chromium.launch();try{
  const page=await browser.newPage();await page.goto(root+'/school.html');
- for(const label of ['뜻 맞히기','듣고 단어 고르기','핵심 철자 찾기'])await page.getByRole('checkbox',{name:label,exact:true}).uncheck();
+ for(const label of ['뜻 맞히기','듣고 단어 고르기','핵심 철자 찾기','단어·뜻 짝짓기','문장 듣고 뜻 고르기'])await page.getByRole('checkbox',{name:label,exact:true}).uncheck();
  await page.getByLabel('연습 문제 수',{exact:false}).selectOption('5');
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
  await page.getByRole('button',{name:'모르겠어요 · 정답 확인'}).click();
@@ -140,9 +141,17 @@ test('answer reveal gives no gems; practice pays gems; next daily mission persis
 
 test('twenty-question matching rounds score pairs once, persist errors and expose immediate review',async()=>{
  const browser=await chromium.launch();try{
- const page=await browser.newPage({viewport:{width:390,height:844}});await page.goto(root+'/school.html');
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ await page.addInitScript(()=>{
+   window.matchedWords=[];window.audioRequests=[];
+   speechSynthesis.speak=u=>window.matchedWords.push(u.text);
+   const original=HTMLMediaElement.prototype.play;
+   HTMLMediaElement.prototype.play=function(){window.audioRequests.push(this.src);return original.call(this);};
+ });
+ await page.goto(root+'/school.html');
  assert.equal(await page.getByLabel('연습 문제 수',{exact:false}).inputValue(),'20');
- for(const key of ['meaning','listen','blank','write'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
+ assert.equal(await page.locator('.academy-games input:checked').count(),6);
+ for(const key of ['meaning','listen','blank','write','match','sentence'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
  await page.getByRole('checkbox',{name:'단어·뜻 짝짓기',exact:true}).check();
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
  assert.equal(await page.evaluate(()=>queue.length),20);
@@ -163,6 +172,9 @@ test('twenty-question matching rounds score pairs once, persist errors and expos
  }
  assert.match(await page.locator('#app').innerText(),/19 \/ 20/);
  assert.equal(await page.evaluate(()=>window.WAAdventure.gems()),190);
+ assert.equal(await page.evaluate(()=>matchedWords.length),20);
+ assert.equal(await page.evaluate(()=>audioRequests.some(src=>src.includes('sound_garage-cat-meow'))),false);
+ assert.equal(await page.evaluate(()=>audioRequests.some(src=>src.includes('tanweraman-angry-cat'))),true);
  await page.reload();await page.getByRole('button',{name:'오답 1개 바로 복습',exact:true}).click();
  assert.equal(await page.evaluate(()=>queue.length),1);
  const correct=await page.evaluate(()=>queue[0].k);await page.locator('#choices').getByRole('button',{name:correct,exact:true}).click();
@@ -176,15 +188,19 @@ test('sentence listening auto-speaks full sentences, slow replay, scoring and of
  const context=await browser.newContext({viewport:{width:390,height:844}});const page=await context.newPage();
  await page.addInitScript(()=>{window.spoken=[];speechSynthesis.speak=u=>window.spoken.push({text:u.text,rate:u.rate});});
  await page.goto(root+'/school.html');
- for(const key of ['meaning','listen','blank','write'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
+ for(const key of ['meaning','listen','blank','write','match','sentence'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
  await page.getByRole('checkbox',{name:'문장 듣고 뜻 고르기',exact:true}).check();
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
  assert.equal(await page.evaluate(()=>queue.every(w=>w.u<=2&&WAPracticeSentence(w))),true);
  assert.equal(await page.evaluate(()=>queue.length),7);
  let expected=await page.evaluate(()=>WAPracticeSentence(queue[idx]));
  assert.equal(await page.evaluate(()=>spoken[0].text),expected.en);
+ assert.equal(await page.evaluate(()=>spoken[0].rate),1);
  assert.equal(await page.locator('#practice-game details p').isVisible(),false);
- await page.getByRole('button',{name:'🐢 느리게 듣기'}).click();assert.ok(Math.abs(await page.evaluate(()=>spoken.at(-1).rate)-0.6)<0.0001);
+ await page.getByRole('button',{name:'🐢 느리게 듣기 · 0.5배속'}).click();assert.ok(Math.abs(await page.evaluate(()=>spoken.at(-1).rate)-0.5)<0.0001);
+ assert.equal(await page.evaluate(()=>spoken.at(-1).text),expected.en);
+ await page.getByRole('button',{name:'🔊 다시 듣기',exact:true}).click();assert.equal(await page.evaluate(()=>spoken.at(-1).rate),1);
+ await page.getByRole('button',{name:'🐢 느리게 듣기 · 0.5배속'}).click();assert.equal(await page.evaluate(()=>spoken.at(-1).rate),0.5);
  await page.screenshot({path:'test-screens/sentence-listening-mobile.png',fullPage:true});
  await page.locator('.sentence-choices').getByRole('button',{name:expected.ko,exact:true}).click();
  assert.equal(await page.evaluate(()=>WAAdventure.gems()),10);
@@ -195,7 +211,7 @@ test('sentence listening auto-speaks full sentences, slow replay, scoring and of
  assert.equal(await page.evaluate(()=>weak().length),1);
  await page.evaluate(()=>navigator.serviceWorker.ready);await context.setOffline(true);
  await page.reload();assert.equal(await page.locator('.review-callout').count(),1);
- for(const key of ['meaning','listen','blank','write'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
+ for(const key of ['meaning','listen','blank','write','match','sentence'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
  await page.getByRole('checkbox',{name:'문장 듣고 뜻 고르기',exact:true}).check();
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
  assert.equal(await page.locator('.sentence-choices button').count(),4);
