@@ -1,7 +1,7 @@
 (() => {
   const game = window.WAAdventure, exam = window.WAAcademy;
   const app = document.getElementById('app');
-  let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write'], questionCount = '10', busy = false;
+  let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write'], questionCount = '20', busy = false;
   const originalHome = home;
   const originalResult = result;
   result = function () {
@@ -33,6 +33,13 @@
   home = function () {
     originalHome();
     const section = app.querySelector('section:nth-of-type(2)'); section.replaceChildren(); section.classList.add('academy-setup');
+    const pending=weak();
+    if(pending.length){
+      const review=el('aside','',section);review.className='review-callout';
+      el('h2','🔁 다시 만나면 기억나요!',review);
+      el('p',`지난 연습에서 틀린 단어 ${pending.length}개가 기다려요. UNIT 설정과 관계없이 바로 복습할 수 있어요.`,review);
+      button(`오답 ${pending.length}개 바로 복습`,()=>{pool=W;mode='meaning';begin(pending.map(w=>({...w,practiceMode:'meaning'})));},review).className='primary';
+    }
     el('h2', '나에게 맞는 학원 모험', section);
     const tracks=el('div','',section);tracks.className='academy-tracks';
     for(const [value,label] of [['practice','🎮 자유 연습'],['test','📝 학원 시험 테스트']]){
@@ -42,7 +49,7 @@
     }
     const games=el('fieldset','',section);games.className='academy-games';
     el('legend','① 게임 방식 · 여러 개 선택 가능',games);
-    const modeLabels=[['meaning','뜻 맞히기'],['listen','듣고 단어 고르기'],['blank','핵심 철자 찾기'],['write','직접 철자 쓰기']];
+    const modeLabels=[['meaning','뜻 맞히기'],['listen','듣고 단어 고르기'],['blank','핵심 철자 찾기'],['write','직접 철자 쓰기'],['match','단어·뜻 짝짓기'],['sentence','문장 듣고 뜻 고르기']];
     for(const [value,label] of modeLabels){
       const card=el('label','',games);const check=el('input','',card);check.type='checkbox';check.value=value;check.checked=selectedGames.includes(value);
       el('span',label,card);
@@ -58,12 +65,17 @@
       from = Number(low.value); to = Number(high.value);
       games.hidden=selectedMode==='test'; countControl.parentElement.hidden=selectedMode==='test';
       try {
-        const count = exam.pool(W,from,to).length;
+        const scoped=exam.pool(W,from,to);
+        const count = scoped.length;
         for(const opt of countControl.options)opt.disabled=opt.value!=='all'&&Number(opt.value)>count;
         if(countControl.selectedOptions[0]?.disabled)countControl.value='all';
         questionCount=countControl.value;
         const qs = exam.questions(W,from,to);
         summary.textContent = selectedMode === 'test' ? `철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : !selectedGames.length ? '게임 방식을 하나 이상 선택해 주세요.' : `${selectedGames.length}가지 방식 섞어서 · ${count}개 단어 중 ${questionCount==='all'?count:questionCount}문제 · 정답마다 보석 10개`;
+      if(selectedMode==='practice' && selectedGames.includes('sentence')) {
+          const available=scoped.filter(w=>window.WAPracticeSentence(w)).length;
+          summary.textContent+=` · 문장 듣기 가능 단어 ${available}개 (문장이 있는 단어만 출제)`;
+        }
       } catch(e) {summary.textContent = e.message;}
     };
     [low,high,countControl].forEach(n=>n.onchange=refresh); refresh();
@@ -90,10 +102,18 @@
   };
   function startPractice(words) {
     if(!selectedGames.length)throw Error('게임 방식을 하나 이상 선택해 주세요.');
-    const count=questionCount==='all'?words.length:Math.min(Number(questionCount),words.length);
+    const eligible=words.filter(w=>selectedGames.some(t=>t!=='sentence'||window.WAPracticeSentence(w)));
+    if(!eligible.length)throw Error('선택 범위에 문장 듣기 문제가 없어요. 다른 UNIT이나 게임 방식을 선택해 주세요.');
+    const count=questionCount==='all'?eligible.length:Math.min(Number(questionCount),eligible.length);
     const types=shuffle(selectedGames);
     mode='mix';currentUnit=0;
-    begin(shuffle(words).slice(0,count).map((word,i)=>({...word,practiceMode:types[i%types.length]})));
+    const selected=shuffle(eligible).slice(0,count);let cursor=0,run=0;
+    begin(selected.map(word=>{
+      let type=types[cursor%types.length];
+      if(type==='sentence'&&!window.WAPracticeSentence(word))type=types.find(t=>t!=='sentence');
+      if(type==='match'){if(++run===5){cursor++;run=0;}}else {cursor++;run=0;}
+      return {...word,practiceMode:type};
+    }));
   }
   // Map tiles select a unit without exposing answers before a test.
   unit = n => {from=n;to=n;home();app.querySelector('.academy-setup').scrollIntoView({behavior:'smooth'});};

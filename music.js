@@ -16,7 +16,7 @@
   const output = panel.querySelector('output');
   toggle.checked = enabled;
   function updateVolume() {
-    const next = !!document.querySelector('#choices, #opts, #spell, #answers, .test-paper, .adventure-clue');
+    const next = !!document.querySelector('#practice-game, #choices, #opts, #spell, #answers, .test-paper, .adventure-clue');
     studying = next;
     audio.volume = volume;
     toggle.checked = enabled && !studying;

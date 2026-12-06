@@ -22,7 +22,7 @@
 
   function render() {
     portrait.replaceChildren(window.waCatPortrait('clamp(110px, 22vw, 180px)'));
-    portrait.setAttribute('aria-label', state.name + ' 쓰다듬기');
+    portrait.setAttribute('aria-label', '모험 월드맵으로 이동');
     section.querySelector('h1').textContent = state.name + '와 영어 모험을 떠나볼까?';
     byId('cat-name').value = state.name;
     byId('cat-outfit').value = state.outfit;
@@ -64,7 +64,7 @@
   function pet() {
     if (change({pets: (Number(state.pets) || 0) + 1})) window.waEvent?.('pet');
   }
-  portrait.onclick = pet;
+  portrait.onclick = () => document.querySelector('[data-tab="map"]')?.click();
   byId('cat-pet').onclick = pet;
   render();
 })();

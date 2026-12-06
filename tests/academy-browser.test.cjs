@@ -137,3 +137,67 @@ test('answer reveal gives no gems; practice pays gems; next daily mission persis
  }
  }finally{await browser.close();}
 });
+
+test('twenty-question matching rounds score pairs once, persist errors and expose immediate review',async()=>{
+ const browser=await chromium.launch();try{
+ const page=await browser.newPage({viewport:{width:390,height:844}});await page.goto(root+'/school.html');
+ assert.equal(await page.getByLabel('연습 문제 수',{exact:false}).inputValue(),'20');
+ for(const key of ['meaning','listen','blank','write'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
+ await page.getByRole('checkbox',{name:'단어·뜻 짝짓기',exact:true}).check();
+ await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ assert.equal(await page.evaluate(()=>queue.length),20);
+ let first=true;
+ for(let round=0;round<4;round++){
+   const ids=await page.locator('.pair-column').first().locator('button').evaluateAll(bs=>bs.map(b=>b.dataset.wordId));
+   assert.equal(ids.length,5);
+   const left=page.locator('.pair-column').first(),right=page.locator('.pair-column').last();
+   if(first){
+     await left.locator('[data-word-id="'+ids[0]+'"]').click();await right.locator('[data-word-id="'+ids[1]+'"]').click();
+     assert.equal(await page.evaluate(()=>window.WAAdventure.gems()),0);first=false;
+   }
+   for(const id of ids){await left.locator('[data-word-id="'+id+'"]').click();await right.locator('[data-word-id="'+id+'"]').click();}
+   assert.equal(await page.locator('.pair-column button:disabled').count(),10);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+   if(round===0)await page.screenshot({path:'test-screens/matching-mobile.png',fullPage:true});
+   await page.getByRole('button',{name:round===3?'결과 보기':'계속하기',exact:true}).click();
+ }
+ assert.match(await page.locator('#app').innerText(),/19 \/ 20/);
+ assert.equal(await page.evaluate(()=>window.WAAdventure.gems()),190);
+ await page.reload();await page.getByRole('button',{name:'오답 1개 바로 복습',exact:true}).click();
+ assert.equal(await page.evaluate(()=>queue.length),1);
+ const correct=await page.evaluate(()=>queue[0].k);await page.locator('#choices').getByRole('button',{name:correct,exact:true}).click();
+ await page.getByRole('button',{name:'결과 보기',exact:true}).click();await page.reload();
+ assert.equal(await page.locator('.review-callout').count(),0);
+ }finally{await browser.close();}
+});
+
+test('sentence listening auto-speaks full sentences, slow replay, scoring and offline mode',async()=>{
+ const browser=await chromium.launch();try{
+ const context=await browser.newContext({viewport:{width:390,height:844}});const page=await context.newPage();
+ await page.addInitScript(()=>{window.spoken=[];speechSynthesis.speak=u=>window.spoken.push({text:u.text,rate:u.rate});});
+ await page.goto(root+'/school.html');
+ for(const key of ['meaning','listen','blank','write'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
+ await page.getByRole('checkbox',{name:'문장 듣고 뜻 고르기',exact:true}).check();
+ await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ assert.equal(await page.evaluate(()=>queue.every(w=>w.u<=2&&WAPracticeSentence(w))),true);
+ assert.equal(await page.evaluate(()=>queue.length),7);
+ let expected=await page.evaluate(()=>WAPracticeSentence(queue[idx]));
+ assert.equal(await page.evaluate(()=>spoken[0].text),expected.en);
+ assert.equal(await page.locator('#practice-game details p').isVisible(),false);
+ await page.getByRole('button',{name:'🐢 느리게 듣기'}).click();assert.equal(await page.evaluate(()=>spoken.at(-1).rate),0.6);
+ await page.screenshot({path:'test-screens/sentence-listening-mobile.png',fullPage:true});
+ await page.locator('.sentence-choices').getByRole('button',{name:expected.ko,exact:true}).click();
+ assert.equal(await page.evaluate(()=>WAAdventure.gems()),10);
+ await page.getByRole('button',{name:'계속하기',exact:true}).click();
+ expected=await page.evaluate(()=>WAPracticeSentence(queue[idx]));
+ await page.locator('.sentence-choices button').filter({hasNotText:expected.ko}).first().click();
+ assert.equal(await page.evaluate(()=>WAAdventure.gems()),10);
+ assert.equal(await page.evaluate(()=>weak().length),1);
+ await page.evaluate(()=>navigator.serviceWorker.ready);await context.setOffline(true);
+ await page.reload();assert.equal(await page.locator('.review-callout').count(),1);
+ for(const key of ['meaning','listen','blank','write'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
+ await page.getByRole('checkbox',{name:'문장 듣고 뜻 고르기',exact:true}).check();
+ await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ assert.equal(await page.locator('.sentence-choices button').count(),4);
+ }finally{await browser.close();}
+});
