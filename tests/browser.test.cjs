@@ -28,6 +28,7 @@ test('mobile browser preserves legacy state, completes a mission and runs offlin
     assert.equal(await page.locator('.hero-portrait .cat-portrait').getAttribute('data-stage'), '3');
     await page.screenshot({path: 'test-screens/home-mobile.png'});
 
+    await page.getByRole('button', {name: '🏠 홈', exact: true}).click();
     await page.getByRole('link', {name: '4단계 오늘의 미션'}).click();
     await page.getByRole('button', {name: '미션 시작'}).click();
     const answers = await page.evaluate(() => {
@@ -168,7 +169,7 @@ test('tap, wrong answer and correct answer play their assigned MP3 files', async
 });
 
 
-test('music defaults to on at 10%, ducks to 5% for practice/test, and continues during speech',async()=>{
+test('music defaults to 10%, pauses throughout games and speech, restores home settings',async()=>{
  const browser=await chromium.launch();try{
  const page=await browser.newPage();
  await page.addInitScript(()=>{
@@ -181,7 +182,8 @@ test('music defaults to on at 10%, ducks to 5% for practice/test, and continues 
  await page.waitForFunction(()=>window.testMusic.currentTime>0);
  assert.equal(await page.evaluate(()=>window.testMusic.volume),0.1);
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
- await page.waitForFunction(()=>window.testMusic.volume===0.05);
+ await page.waitForFunction(()=>window.testMusic.paused);
+ assert.equal(await page.getByLabel('배경 음악 켜기').isEnabled(),false);
  // Force speech-busy state and invoke speech to detect any audio pause hook.
  await page.evaluate(()=>{
   window.musicPauses=0; window.testMusic.addEventListener('pause',()=>window.musicPauses++);
@@ -190,16 +192,33 @@ test('music defaults to on at 10%, ducks to 5% for practice/test, and continues 
   window.beforeSpeech=window.testMusic.currentTime;
   speechSynthesis.speak(new SpeechSynthesisUtterance('Hello, welcome to our learning garden.'));
  });
- await page.waitForFunction(()=>window.testMusic.currentTime>window.beforeSpeech+0.8);
+ await page.waitForTimeout(800);
+ assert.equal(await page.evaluate(()=>window.testMusic.currentTime),await page.evaluate(()=>window.beforeSpeech));
  assert.equal(await page.evaluate(()=>window.musicPauses),0);
- assert.equal(await page.evaluate(()=>window.testMusic.paused),false);
+ assert.equal(await page.evaluate(()=>window.testMusic.paused),true);
  await page.getByRole('button',{name:'← 지도',exact:true}).click();
- await page.waitForFunction(()=>window.testMusic.volume===0.1);
+ await page.waitForFunction(()=>window.testMusic.volume===0.1 && !window.testMusic.paused);
  await page.getByRole('radio',{name:'📝 학원 시험 테스트'}).check();
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
- await page.waitForFunction(()=>window.testMusic.volume===0.05);
+ await page.waitForFunction(()=>window.testMusic.paused);
+ assert.equal(await page.getByLabel('배경 음악 켜기').isEnabled(),false);
+ await page.getByRole('button',{name:'← 학원마을 지도',exact:true}).click();
  await page.getByLabel('배경 음악 켜기').uncheck();
  await page.reload();assert.equal(await page.getByLabel('배경 음악 켜기').isChecked(),false);
  assert.equal(await page.evaluate(()=>localStorage.getItem('wa-music')),'off');
+ }finally{await browser.close();}
+});
+
+test('adventure is the default tab and home hero links directly back to the map', async()=>{
+ const browser=await chromium.launch();try {
+ const page=await browser.newPage();await page.goto('http://127.0.0.1:8000/');
+ assert.equal(await page.locator('[data-page="map"]').isVisible(),true);
+ assert.equal(await page.getByRole('button',{name:'🗺️ 모험',exact:true}).getAttribute('aria-pressed'),'true');
+ await page.getByRole('button',{name:'🏠 홈',exact:true}).click();
+ await page.getByRole('link',{name:/영어 모험을 떠나볼까/}).press('Enter');
+ assert.equal(await page.locator('[data-page="map"]').isVisible(),true);
+ await page.reload();assert.equal(await page.locator('[data-page="map"]').isVisible(),true);
+ await page.goto('http://127.0.0.1:8000/#parent');
+ assert.equal(await page.locator('[data-page="parent"]').isVisible(),true);
  }finally{await browser.close();}
 });
