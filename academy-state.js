@@ -22,7 +22,7 @@
     const sentences = sheet ? ['fun','bring','poster','special','wooden'].map(name => enriched.find(w => w.w === name)) : shuffle(enriched.filter(w => w.sentence)).slice(0, 5);
     return [
       ...spelling.filter(Boolean).map(w => ({key: 'spell:' + w.id, type:'spell', prompt:w.k, answer:w.w, unit:w.u})),
-      ...parts.filter(Boolean).map(w => ({key: 'pos:' + w.id, type:'pos', prompt:(w.pos === 'verb' ? 'to ' : w.pos === 'noun' ? 'a ' : '') + w.w, answer:w.pos, unit:w.u})),
+      ...parts.filter(Boolean).map(w => ({key: 'pos:' + w.id, type:'pos', prompt:(w.pos === 'verb' ? 'to ' : w.w === 'class' ? 'a ' : '') + w.w, answer:w.pos, unit:w.u})),
       ...sentences.filter(Boolean).map(w => ({key: 'sentence:' + w.id, type:'sentence', prompt:w.sentence, answer:w.w, unit:w.u}))
     ];
   }
