@@ -1,0 +1,28 @@
+// Curated practice sentences; units 1–2 follow the supplied academy sheet.
+window.WAAcademyData = [
+ ['poster','noun','The class drew a big ___ for Art Day.'],
+ ['draw','verb','I like to ___ pictures of cats.'],
+ ['wooden','adjective','You need a helmet, a glove, and a ___ bat to play baseball.'],
+ ['class','noun','Our ___ has twenty students.'],
+ ['fun','adjective','I like to play video games. They are ___!'],
+ ['bring','verb','The students can ___ snacks and candy to the school picnic.'],
+ ['special','adjective',"I made a ___ birthday present for Lisa because she is my best friend."],
+ ['birdhouse','noun','We built a small ___ for the birds.'],['safe','adjective','Keep your little brother ___ near the road.'],
+ ['cave','noun','A bear lives in this dark ___.'],['roof','noun','Rain is falling on the ___ of our house.'],
+ ['share','verb','Please ___ your crayons with me.'],['kind','adjective','She is ___ to her friends.'],
+ ['bracelet','noun','She wears a ___ on her wrist.'],['friendship','noun','Their ___ began at school.'],
+ ['strong','adjective','He is ___ enough to carry the heavy box.'],['practice','verb','We ___ soccer after school.'],
+ ['target','noun','Aim the ball at the ___.'],['sweep','verb','Please ___ the floor with a broom.'],
+ ['vegetable','noun','A carrot is a ___.'],['recipe','noun','We followed a ___ to make soup.'],
+ ['inventor','noun','The ___ made a new machine.'],['boil','verb','Please ___ the water for tea.'],
+ ['chef','noun','The ___ cooks food in a restaurant.'],['mushroom','noun','I put a ___ on my pizza.'],
+ ['rope','noun','Hold the ___ tightly when you climb.'],['ladder','noun','He climbed a ___ to reach the roof.'],
+ ['science','noun','We do experiments in ___ class.'],['parachute','noun','The ___ opens to help the person land safely.'],
+ ['flour','noun','We need ___ to bake bread.'],['pour','verb','Please ___ the water into this cup.'],
+ ['angry','adjective','He felt ___ when someone broke his toy.'],['stripe','noun','The zebra has a black ___ on its back.'],
+ ['farm','noun','The cows live on a ___.'],['meat','noun','Lions eat ___.'],
+ ['forest','noun','Many trees grow in the ___.'],['brave','adjective','The ___ firefighter saved the child.'],
+ ['actress','noun','The ___ plays a queen in the movie.'],['exam','noun','We studied for the English ___.'],
+ ['principal','noun','The ___ is the head of our school.'],['sidewalk','noun','People walk on the ___ beside the road.'],
+ ['detective','noun','The ___ looks for clues.'],['museum','noun','We saw old paintings at the ___.']
+].map(([word, pos, sentence]) => ({word, pos, sentence}));

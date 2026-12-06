@@ -35,7 +35,7 @@ function harness(initial = {}) {
   return {game: load(), window, storage, load};
 }
 
-test('four stages use one word, retry holds progress, reload resumes, concurrent completion awards one stamp', async () => {
+test('four stages use one word, retry holds progress, reload resumes, concurrent completion never awards family points', async () => {
   const {game, window, load} = harness();
   const date = window.WA2.day();
   await game.update(state => { state.missions[date] = game.makeMission(fixtures, {}); });
@@ -61,7 +61,7 @@ test('four stages use one word, retry holds progress, reload resumes, concurrent
   ]);
   assert.equal(outcomes.filter(r => r.complete).length, 1);
   assert.equal(outcomes.filter(r => r.stale).length, 1);
-  assert.equal(reopened.balance(reopened.read()), 1);
+  assert.equal(reopened.balance(reopened.read()), 0);
   await assert.rejects(reopened.answer('2000-01-01', 0, word.k), /날짜/);
 });
 
@@ -78,7 +78,7 @@ test('reward defaults, PIN hash, approval, payment, decline refund, and duplicat
   assert.notEqual(await game.hashPin('4728', pin.salt), pin.hash);
   await game.update(state => {
     state.pin = pin;
-    for (let i = 1; i <= 14; i++) state.missions[i] = {step: 4};
+    state.testEconomy.credits = 14;
   });
   await game.request('cash-1000');
   await assert.rejects(game.request('cash-1000'), /처리 중/);
@@ -91,7 +91,7 @@ test('reward defaults, PIN hash, approval, payment, decline refund, and duplicat
   await game.request('cat-cafe');
   const second = game.read().requests[1];
   assert.equal(game.balance(game.read()), 0);
-  await assert.rejects(game.request('cash-1000'), /스탬프/);
+  await assert.rejects(game.request('cash-1000'), /포인트/);
   await game.update(s => game.transition(s, second.id, 'declined'));
   assert.equal(game.balance(game.read()), 7);
 });

@@ -1,0 +1,149 @@
+(() => {
+  const game = window.WAAdventure, exam = window.WAAcademy;
+  const app = document.getElementById('app');
+  let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write'], questionCount = '10', busy = false;
+  const originalHome = home;
+  const el = (tag, text, parent = app) => {const node = document.createElement(tag); node.textContent = text; parent.append(node); return node;};
+  const button = (label, action, parent = app) => {
+    const node = el('button', label, parent); node.type = 'button';
+    node.onclick = async () => {
+      if (busy) return;
+      busy = true; node.disabled = true;
+      try { await action(); } catch (e) { notice(e.message); }
+      finally {busy = false; if (node.isConnected) node.disabled = false;}
+    }; return node;
+  };
+  function notice(message) {
+    let node = document.getElementById('academy-notice');
+    if (!node) { node = el('p', ''); node.id = 'academy-notice'; node.setAttribute('role','status'); }
+    node.textContent = message;
+  }
+  function heading(text) {app.replaceChildren(); button('← 학원마을 지도', () => home()); el('h1', text);}
+  function options(parent, label, id, values, value) {
+    const wrap = el('label', label, parent); wrap.htmlFor = id;
+    const select = el('select', '', wrap); select.id = id;
+    values.forEach(([v, title]) => {const opt = el('option', title, select); opt.value = v;}); select.value = value; return select;
+  }
+  home = function () {
+    originalHome();
+    const section = app.querySelector('section:nth-of-type(2)'); section.replaceChildren(); section.classList.add('academy-setup');
+    el('h2', '나에게 맞는 학원 모험', section);
+    const tracks=el('div','',section);tracks.className='academy-tracks';
+    for(const [value,label] of [['practice','🎮 자유 연습'],['test','📝 학원 시험처럼 테스트']]){
+      const choice=el('label','',tracks); const input=el('input','',choice);
+      input.type='radio';input.name='academy-track';input.value=value;input.checked=selectedMode===value;
+      el('span',label,choice);input.onchange=()=>{selectedMode=value;refresh();};
+    }
+    const games=el('fieldset','',section);games.className='academy-games';
+    el('legend','① 게임 방식 · 여러 개 선택 가능',games);
+    const modeLabels=[['meaning','뜻 맞히기'],['listen','듣고 단어 고르기'],['blank','핵심 철자 찾기'],['write','직접 철자 쓰기']];
+    for(const [value,label] of modeLabels){
+      const card=el('label','',games);const check=el('input','',card);check.type='checkbox';check.value=value;check.checked=selectedGames.includes(value);
+      el('span',label,card);
+      check.onchange=()=>{selectedGames=[...games.querySelectorAll('input:checked')].map(n=>n.value);refresh();};
+    }
+    const range = el('div','',section); range.className = 'unit-range';
+    const units = U.map((name,i) => [i+1, 'UNIT '+(i+1)]);
+    const low = options(range,'② 시작 UNIT','unit-from',units,from);
+    const high = options(range,'끝 UNIT','unit-to',units,to);
+    const countControl=options(section,'③ 연습 문제 수','question-count',[[5,'5문제'],[10,'10문제'],[15,'15문제'],[20,'20문제'],[30,'30문제'],['all','선택 범위 전체']],questionCount);
+    const summary = el('p','',section); summary.id = 'range-summary';summary.setAttribute('aria-live','polite');
+    const refresh = () => {
+      from = Number(low.value); to = Number(high.value);
+      games.hidden=selectedMode==='test'; countControl.parentElement.hidden=selectedMode==='test';
+      try {
+        const count = exam.pool(W,from,to).length;
+        for(const opt of countControl.options)opt.disabled=opt.value!=='all'&&Number(opt.value)>count;
+        if(countControl.selectedOptions[0]?.disabled)countControl.value='all';
+        questionCount=countControl.value;
+        const qs = exam.questions(W,from,to);
+        summary.textContent = selectedMode === 'test' ? `철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : !selectedGames.length ? '게임 방식을 하나 이상 선택해 주세요.' : `${selectedGames.length}가지 방식 섞어서 · ${count}개 단어 중 ${questionCount==='all'?count:questionCount}문제 · 가족 포인트 없는 연습`;
+      } catch(e) {summary.textContent = e.message;}
+    };
+    [low,high,countControl].forEach(n=>n.onchange=refresh); refresh();
+    button('선택한 범위로 시작',async()=>{
+      if (selectedMode === 'test') {await exam.start(W,from,to); renderPaper();}
+      else {pool=exam.pool(W,from,to); startPractice(pool);}
+    },section).className='primary';
+    el('p','테스트는 모두 작성한 뒤 채점해요. 철자는 대소문자·관사 a/an·동사 앞 to를 허용해요. 품사는 n./v./adj. 또는 명사/동사/형용사로 써도 돼요.',section).className='muted';
+    el('p','테스트 정답당 보석 10개 · 같은 날 같은 문항은 한 번만 지급 · 오답 재도전은 보상 없는 연습',section).className='muted';
+    const wallet=game.read().testEconomy;
+    if(wallet.draft) {
+      el('p',`작성 중: UNIT ${wallet.draft.from}–${wallet.draft.to}`,section);
+      button('작성 중인 테스트 이어하기',renderPaper,section);
+      button('작성 중인 테스트 종료',async()=>{if(!confirm('작성 중인 답안을 종료할까요?'))return;await game.update(s=>{s.testEconomy.draft=null;});home();},section);
+    }
+    button('테스트 기록',renderHistory,section);
+    button('연습 학습 기록',()=>report(),section);
+    button('선택 범위 단어 카드',()=>{
+      const words=exam.pool(W,from,to); heading(`UNIT ${from}–${to} 단어 카드`);
+      for(const w of words){const row=el('article','');row.className='panel';el('strong',w.w+' · '+w.k,row);button('🔊 '+w.w+' 듣기',()=>speak(w.w),row);}
+    },section);
+    button('연습 오답 복습',()=>{const items=weak().filter(w=>w.u>=from&&w.u<=to);if(!items.length)throw Error('선택 범위에 복습할 오답이 없어요.');pool=exam.pool(W,from,to);startPractice(items);},section);
+    el('a','💎 테스트 보석 '+wallet.gems+'개 · 가족 상점에서 포인트로 전환',section).href='adventure.html?view=shop';
+  };
+  function startPractice(words) {
+    if(!selectedGames.length)throw Error('게임 방식을 하나 이상 선택해 주세요.');
+    const count=questionCount==='all'?words.length:Math.min(Number(questionCount),words.length);
+    const types=shuffle(selectedGames);
+    mode='mix';currentUnit=0;
+    begin(shuffle(words).slice(0,count).map((word,i)=>({...word,practiceMode:types[i%types.length]})));
+  }
+  // Map tiles select a unit without exposing answers before a test.
+  unit = n => {from=n;to=n;home();app.querySelector('.academy-setup').scrollIntoView({behavior:'smooth'});};
+  function renderPaper() {
+    const draft = game.read().testEconomy.draft;
+    if(!draft)return home();
+    heading(draft.retry?'오답 다시 연습하기':'학원 테스트');
+    const form = el('form',''); form.className='test-paper';
+    el('h1','JUNIOR 1 SPELLING TEST',form);
+    el('p',`UNITS ${draft.from}–${draft.to} · ${draft.questions.length}문제`,form).className='center';
+    el('p','정답은 제출 후 확인해요. 답안은 자동 저장됩니다.',form).className='muted';
+    let last=''; const fields=[];
+    draft.questions.forEach((q,i)=>{
+      if(q.type!==last){
+        el('h2',{spell:'1. 뜻을 보고 영어 단어를 쓰세요.',pos:'2. 품사를 쓰세요.',sentence:'3. 보기에서 골라 문장을 완성하세요.'}[q.type],form);
+        if(q.type==='sentence')el('div',draft.choices.join('　 ·　 '),form).className='word-box';
+        last=q.type;
+      }
+      const row=el('label','',form);row.className='test-row '+(q.type==='sentence'?'sentence':'');
+      row.htmlFor='answer-'+i;el('span',(i+1)+'. ',row);
+      const input=document.createElement('input');input.id='answer-'+i;input.required=true;input.maxLength=200;
+      input.autocomplete='off';input.autocapitalize='none';input.spellcheck=false;input.value=draft.answers[i]||'';
+      input.setAttribute('aria-label',`${i+1}번 ${q.type==='sentence'?'문장 빈칸':q.prompt}`);
+      if(q.type==='spell'){row.append(input);el('span',q.prompt,row);}
+      else if(q.type==='pos'){el('span',q.prompt,row);row.append(input);}
+      else {const [before,after]=q.prompt.split('___');el('span',before,row);row.append(input);el('span',after,row);}
+      fields.push(input);
+      input.oninput=()=>{exam.save(draft.id,fields.map(f=>f.value)).catch(e=>notice('자동 저장 실패: '+e.message));};
+    });
+    const send=el('button','모두 제출하고 채점하기',form);send.className='primary';send.type='submit';
+    form.onsubmit=async event=>{
+      event.preventDefault();if(busy)return;busy=true;send.disabled=true;
+      try{const result=await exam.submit(draft.id,fields.map(f=>f.value));window.waSound?.(result.score===result.questions.length);renderResult(result);}
+      catch(e){notice(e.message);}finally{busy=false;send.disabled=false;}
+    };
+    notice('');
+  }
+  function renderResult(result){
+    heading('테스트 결과');
+    el('p',`${result.score} / ${result.questions.length} 정답 · ${Math.round(result.score/result.questions.length*100)}점`).className='stat';
+    el('p',`이번에 받은 테스트 보석 ${result.gems}개 · 잔액 ${game.read().testEconomy.gems}개`);
+    el('p','같은 날 이미 보상받은 문항과 오답 연습은 보석이 추가되지 않아요.').className='muted';
+    result.results.forEach((q,i)=>{
+      const row=el('article','');row.className='test-review'+(q.correct?'':' wrong');
+      el('strong',`${i+1}. ${q.correct?'✓ 정답':'다시 기억해요'} · ${q.prompt}`,row);
+      el('p','내 답: '+q.value+' / 정답: '+q.answer,row);
+    });
+    const wrong=result.results.filter(q=>!q.correct);
+    if(wrong.length)button('틀린 문제 다시 연습',async()=>{await exam.start(W,result.from,result.to,wrong);renderPaper();});
+    button('다른 UNIT 선택',()=>home());
+    el('a','가족 보상 상점으로 가기').href='adventure.html?view=shop';
+  }
+  function renderHistory(){
+    heading('테스트 기록');const tests=game.read().testEconomy.tests;
+    if(!tests.length)el('p','아직 제출한 테스트가 없어요.');
+    [...tests].reverse().forEach(test=>button(`${new Date(test.completedAt).toLocaleString('ko-KR')} · UNIT ${test.from}–${test.to} · ${test.score}/${test.questions.length}${test.retry?' · 오답 연습':''}`,()=>renderResult(test)));
+  }
+  try {home();}catch(e){notice(e.message);}
+})();
