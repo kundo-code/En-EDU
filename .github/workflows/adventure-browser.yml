@@ -1,7 +1,7 @@
 name: Adventure browser regression
 on:
   push:
-    branches: [v2.2-development, v2.2-family-shop, v2.3-academy-test, v2.4-gem-missions, v2.4-map-game-silence]
+    branches: [v2.2-development, v2.2-family-shop, v2.3-academy-test, v2.4-gem-missions, v2.4-map-game-silence, v2.5-practice]
 permissions:
   contents: read
 jobs:

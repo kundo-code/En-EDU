@@ -215,6 +215,9 @@ test('adventure is the default tab and home hero links directly back to the map'
  assert.equal(await page.locator('[data-page="map"]').isVisible(),true);
  assert.equal(await page.getByRole('button',{name:'🗺️ 모험',exact:true}).getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'🏠 홈',exact:true}).click();
+ await page.getByRole('button',{name:'모험 월드맵으로 이동',exact:true}).click();
+ assert.equal(await page.locator('[data-page="map"]').isVisible(),true);
+ await page.getByRole('button',{name:'🏠 홈',exact:true}).click();
  await page.getByRole('link',{name:/영어 모험을 떠나볼까/}).press('Enter');
  assert.equal(await page.locator('[data-page="map"]').isVisible(),true);
  await page.reload();assert.equal(await page.locator('[data-page="map"]').isVisible(),true);
