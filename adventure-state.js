@@ -55,6 +55,10 @@
     };
     const savedIds = new Set(state.rewards.map(reward => reward.id));
     state.rewards.push(...catalog.filter(reward => !savedIds.has(reward.id)).map(reward => ({...reward})));
+    // Freeze earned legacy credit once; future daily missions never mint family points.
+    state.testEconomy ??= {legacyCredit: Object.values(state.missions).filter(m => m.step === 4).length,
+      gems: 0, credits: 0, claims: {}, conversions: [], tests: [], draft: null,
+      gemsPerExchange: 100};
     return state;
   }
 
@@ -70,7 +74,7 @@
 
   const normalize = value => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
   const costIsValid = cost => Number.isInteger(cost) && cost >= 1 && cost <= 999;
-  const balance = state => Object.values(state.missions).filter(m => m.step === 4).length
+  const balance = state => state.testEconomy.legacyCredit + state.testEconomy.credits
     - state.requests.filter(r => r.status !== 'declined').reduce((total, r) => total + r.cost, 0);
 
   function shuffle(items) {
@@ -124,7 +128,7 @@
     return update(state => {
       const reward = state.rewards.find(r => r.id === id && r.active);
       if (!state.pin) throw new Error('부모님이 먼저 PIN을 설정해 주세요.');
-      if (!reward || reward.cost > balance(state)) throw new Error('신청 가능한 보상과 스탬프를 확인해 주세요.');
+      if (!reward || reward.cost > balance(state)) throw new Error('신청 가능한 보상과 포인트를 확인해 주세요.');
       if (state.requests.some(r => r.rewardId === id && ['pending', 'approved'].includes(r.status))) {
         throw new Error('처리 중인 신청이 있어요.');
       }
@@ -132,6 +136,17 @@
         id: crypto.randomUUID(), rewardId: id, name: reward.name, cost: reward.cost,
         status: 'pending', requestedAt: Date.now()
       });
+    });
+  }
+
+  function exchange() {
+    return update(state => {
+      const wallet = state.testEconomy;
+      const amount = wallet.gemsPerExchange;
+      if (!Number.isInteger(amount) || amount < 1 || wallet.gems < amount) throw new Error('전환할 테스트 보석이 부족해요.');
+      wallet.gems -= amount;
+      wallet.credits += 1; // Internal legacy accounting unit = 10 family points.
+      wallet.conversions.push({id: crypto.randomUUID(), at: Date.now(), gems: amount, points: 10});
     });
   }
 
@@ -158,5 +173,5 @@
     return {salt, hash: await hashPin(pin, salt)};
   }
 
-  window.WAAdventure = {collections, pointsPerStamp, read, update, balance, makeMission, answer, request, transition, hashPin, newPin, costIsValid};
+  window.WAAdventure = {exchange, collections, pointsPerStamp, read, update, balance, makeMission, answer, request, transition, hashPin, newPin, costIsValid};
 })();
