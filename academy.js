@@ -1,7 +1,7 @@
 (() => {
   const game = window.WAAdventure, exam = window.WAAcademy;
   const app = document.getElementById('app');
-  let from = 1, to = 2, selectedMode = 'test', busy = false;
+  let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write'], questionCount = '10', busy = false;
   const originalHome = home;
   const el = (tag, text, parent = app) => {const node = document.createElement(tag); node.textContent = text; parent.append(node); return node;};
   const button = (label, action, parent = app) => {
@@ -27,26 +27,43 @@
   home = function () {
     originalHome();
     const section = app.querySelector('section:nth-of-type(2)'); section.replaceChildren(); section.classList.add('academy-setup');
-    el('h2', '① 게임 방식 → ② UNIT 범위', section);
-    const modes = [['test','📝 학원 시험처럼 테스트'],['mix','종합 연습 (4가지 게임)'],['meaning','뜻 맞히기'],['listen','듣고 단어 고르기'],['blank','핵심 철자 찾기'],['write','직접 철자 쓰기']];
-    const select = options(section, '게임 방식', 'mode', modes, selectedMode);
+    el('h2', '나에게 맞는 학원 모험', section);
+    const tracks=el('div','',section);tracks.className='academy-tracks';
+    for(const [value,label] of [['practice','🎮 자유 연습'],['test','📝 학원 시험처럼 테스트']]){
+      const choice=el('label','',tracks); const input=el('input','',choice);
+      input.type='radio';input.name='academy-track';input.value=value;input.checked=selectedMode===value;
+      el('span',label,choice);input.onchange=()=>{selectedMode=value;refresh();};
+    }
+    const games=el('fieldset','',section);games.className='academy-games';
+    el('legend','① 게임 방식 · 여러 개 선택 가능',games);
+    const modeLabels=[['meaning','뜻 맞히기'],['listen','듣고 단어 고르기'],['blank','핵심 철자 찾기'],['write','직접 철자 쓰기']];
+    for(const [value,label] of modeLabels){
+      const card=el('label','',games);const check=el('input','',card);check.type='checkbox';check.value=value;check.checked=selectedGames.includes(value);
+      el('span',label,card);
+      check.onchange=()=>{selectedGames=[...games.querySelectorAll('input:checked')].map(n=>n.value);refresh();};
+    }
     const range = el('div','',section); range.className = 'unit-range';
     const units = U.map((name,i) => [i+1, 'UNIT '+(i+1)]);
-    const low = options(range,'시작 UNIT','unit-from',units,from);
+    const low = options(range,'② 시작 UNIT','unit-from',units,from);
     const high = options(range,'끝 UNIT','unit-to',units,to);
-    const summary = el('p','',section); summary.id = 'range-summary';
+    const countControl=options(section,'③ 연습 문제 수','question-count',[[5,'5문제'],[10,'10문제'],[15,'15문제'],[20,'20문제'],[30,'30문제'],['all','선택 범위 전체']],questionCount);
+    const summary = el('p','',section); summary.id = 'range-summary';summary.setAttribute('aria-live','polite');
     const refresh = () => {
-      selectedMode = select.value; from = Number(low.value); to = Number(high.value);
+      from = Number(low.value); to = Number(high.value);
+      games.hidden=selectedMode==='test'; countControl.parentElement.hidden=selectedMode==='test';
       try {
         const count = exam.pool(W,from,to).length;
+        for(const opt of countControl.options)opt.disabled=opt.value!=='all'&&Number(opt.value)>count;
+        if(countControl.selectedOptions[0]?.disabled)countControl.value='all';
+        questionCount=countControl.value;
         const qs = exam.questions(W,from,to);
-        summary.textContent = selectedMode === 'test' ? `철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : `${count}개 단어 중 랜덤 10문제 · 가족 포인트 없는 연습`;
+        summary.textContent = selectedMode === 'test' ? `철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : !selectedGames.length ? '게임 방식을 하나 이상 선택해 주세요.' : `${selectedGames.length}가지 방식 섞어서 · ${count}개 단어 중 ${questionCount==='all'?count:questionCount}문제 · 가족 포인트 없는 연습`;
       } catch(e) {summary.textContent = e.message;}
     };
-    [select,low,high].forEach(n=>n.onchange=refresh); refresh();
+    [low,high,countControl].forEach(n=>n.onchange=refresh); refresh();
     button('선택한 범위로 시작',async()=>{
       if (selectedMode === 'test') {await exam.start(W,from,to); renderPaper();}
-      else {mode=selectedMode; pool=exam.pool(W,from,to); currentUnit=0; begin(shuffle(pool).slice(0,10));}
+      else {pool=exam.pool(W,from,to); startPractice(pool);}
     },section).className='primary';
     el('p','테스트는 모두 작성한 뒤 채점해요. 철자는 대소문자·관사 a/an·동사 앞 to를 허용해요. 품사는 n./v./adj. 또는 명사/동사/형용사로 써도 돼요.',section).className='muted';
     el('p','테스트 정답당 보석 10개 · 같은 날 같은 문항은 한 번만 지급 · 오답 재도전은 보상 없는 연습',section).className='muted';
@@ -62,9 +79,16 @@
       const words=exam.pool(W,from,to); heading(`UNIT ${from}–${to} 단어 카드`);
       for(const w of words){const row=el('article','');row.className='panel';el('strong',w.w+' · '+w.k,row);button('🔊 '+w.w+' 듣기',()=>speak(w.w),row);}
     },section);
-    button('연습 오답 복습',()=>{mode = selectedMode === 'test' ? 'write' : selectedMode;const items=weak().filter(w=>w.u>=from&&w.u<=to);if(!items.length)throw Error('선택 범위에 복습할 오답이 없어요.');pool=exam.pool(W,from,to);begin(shuffle(items).slice(0,10));},section);
+    button('연습 오답 복습',()=>{const items=weak().filter(w=>w.u>=from&&w.u<=to);if(!items.length)throw Error('선택 범위에 복습할 오답이 없어요.');pool=exam.pool(W,from,to);startPractice(items);},section);
     el('a','💎 테스트 보석 '+wallet.gems+'개 · 가족 상점에서 포인트로 전환',section).href='adventure.html?view=shop';
   };
+  function startPractice(words) {
+    if(!selectedGames.length)throw Error('게임 방식을 하나 이상 선택해 주세요.');
+    const count=questionCount==='all'?words.length:Math.min(Number(questionCount),words.length);
+    const types=shuffle(selectedGames);
+    mode='mix';currentUnit=0;
+    begin(shuffle(words).slice(0,count).map((word,i)=>({...word,practiceMode:types[i%types.length]})));
+  }
   // Map tiles select a unit without exposing answers before a test.
   unit = n => {from=n;to=n;home();app.querySelector('.academy-setup').scrollIntoView({behavior:'smooth'});};
   function renderPaper() {

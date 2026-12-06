@@ -5,6 +5,7 @@ test('mobile academy: range selection, autosave, wrong-answer retry, conversion 
  try{
   mkdirSync('test-screens',{recursive:true});const context=await browser.newContext({viewport:{width:390,height:844}});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(root+'/school.html');
+  await page.getByRole('radio',{name:'📝 학원 시험처럼 테스트'}).check();
   await page.getByLabel('시작 UNIT').selectOption('1');await page.getByLabel('끝 UNIT').selectOption('2');
   await page.screenshot({path:'test-screens/academy-map-mobile.png',fullPage:true});
   await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
@@ -37,6 +38,7 @@ test('mobile academy: range selection, autosave, wrong-answer retry, conversion 
   await page.screenshot({path:'test-screens/academy-wallet-mobile.png',fullPage:true});
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await context.setOffline(true);await page.goto(root+'/school.html');
+  await page.getByRole('radio',{name:'📝 학원 시험처럼 테스트'}).check();
   await page.getByLabel('시작 UNIT').selectOption('3');await page.getByLabel('끝 UNIT').selectOption('4');
   await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
   assert.equal(await page.evaluate(()=>window.WAAdventure.read().testEconomy.draft.questions.every(q=>q.unit>=3&&q.unit<=4)),true);
@@ -46,8 +48,9 @@ test('mobile academy: range selection, autosave, wrong-answer retry, conversion 
 test('all practice modes honor selected UNIT range, parent PIN protects conversion settings',async()=>{
  const browser=await chromium.launch();try{
  const page=await browser.newPage();await page.goto(root+'/school.html');
+ const labels={meaning:'뜻 맞히기',listen:'듣고 단어 고르기',blank:'핵심 철자 찾기',write:'직접 철자 쓰기'};
  for(const mode of ['meaning','listen','blank','write','mix']){
- await page.getByLabel('게임 방식').selectOption(mode);await page.getByLabel('시작 UNIT').selectOption('5');await page.getByLabel('끝 UNIT').selectOption('6');await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ for(const [key,label] of Object.entries(labels))await page.getByRole('checkbox',{name:label,exact:true}).setChecked(mode==='mix'||key===mode);await page.getByLabel('시작 UNIT').selectOption('5');await page.getByLabel('끝 UNIT').selectOption('6');await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
  assert.equal(await page.evaluate(()=>queue.every(q=>q.u>=5&&q.u<=6)),true);
  await page.getByRole('button',{name:'← 지도',exact:true}).click();
  }
@@ -55,5 +58,43 @@ test('all practice modes honor selected UNIT range, parent PIN protects conversi
  await page.getByLabel('10포인트로 바꿀 테스트 보석 수').fill('200');await page.getByRole('button',{name:'전환 기준 저장'}).click();
  await page.waitForFunction(()=>window.WAAdventure.read().testEconomy.gemsPerExchange===200);
  await page.getByRole('button',{name:'부모 화면 잠그기'}).click();assert.equal(await page.getByRole('button',{name:'전환 기준 저장'}).count(),0);
+ }finally{await browser.close();}
+});
+
+test('world map highlights academy; multiple games and selectable counts drive actual rounds',async()=>{
+ const browser=await chromium.launch();try{
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ await page.goto(root);await page.getByRole('button',{name:'🗺️ 모험',exact:true}).click();
+ const feature=page.locator('.academy-feature');assert.equal(await feature.isVisible(),true);
+ assert.equal(await feature.getAttribute('href'),'school.html');
+ await page.screenshot({path:'test-screens/worldmap-academy-mobile.png',fullPage:true});
+ await feature.click();
+ for(const label of ['듣고 단어 고르기','핵심 철자 찾기'])await page.getByRole('checkbox',{name:label,exact:true}).uncheck();
+ await page.getByLabel('연습 문제 수',{exact:false}).selectOption('15');
+ await page.screenshot({path:'test-screens/practice-options-mobile.png',fullPage:true});
+ await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ const round=await page.evaluate(()=>({count:queue.length,modes:queue.map(w=>w.practiceMode),ids:queue.map(w=>w.id)}));
+ assert.equal(round.count,15);assert.equal(new Set(round.ids).size,15);
+ assert.deepEqual([...new Set(round.modes)].sort(),['meaning','write']);
+ assert.ok(Math.abs(round.modes.filter(m=>m==='meaning').length-round.modes.filter(m=>m==='write').length)<=1);
+ // Finish the mixed round through the same checking path used by the visible controls.
+ for(let i=0;i<15;i++){
+   const answer=await page.evaluate(()=>queue[idx].practiceMode==='meaning'?queue[idx].k:queue[idx].w);
+   if(await page.locator('#typed').count()){await page.locator('#typed').fill(answer);await page.locator('#submit').click();}
+   else await page.locator('#choices').getByRole('button',{name:answer,exact:true}).click();
+   await page.getByRole('button',{name:i===14?'결과 보기':'다음 문제',exact:true}).click();
+ }
+ assert.match(await page.locator('#app').innerText(),/15 \/ 15/);
+ assert.equal(await page.evaluate(()=>window.WAAdventure.balance(window.WAAdventure.read())),0);
+ await page.getByRole('button',{name:'모험 지도로 돌아가기'}).click();
+ await page.getByLabel('끝 UNIT').selectOption('1');
+ assert.equal(await page.getByLabel('연습 문제 수',{exact:false}).inputValue(),'all');
+ await page.getByRole('button',{name:'선택한 범위로 시작'}).click();assert.equal(await page.evaluate(()=>queue.length),10);
+ await page.getByRole('button',{name:'← 지도',exact:true}).click();
+ for(const label of ['뜻 맞히기','직접 철자 쓰기'])await page.getByRole('checkbox',{name:label,exact:true}).uncheck();
+ await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ assert.equal(await page.locator('.academy-setup').isVisible(),true);
+ assert.match(await page.locator('#academy-notice').innerText(),/하나 이상/);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
  }finally{await browser.close();}
 });
