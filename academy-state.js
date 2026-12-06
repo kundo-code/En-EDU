@@ -67,7 +67,7 @@
       const day = window.WA2.day();
       for (const q of results) {
         const claim = day + ':' + q.key;
-        if (!draft.retry && q.correct && !wallet.claims[claim]) {wallet.claims[claim] = true; gems += 10;}
+        if (!draft.retry && q.correct && !wallet.claims[claim]) {wallet.claims[claim] = true; gems += 20;}
       }
       const result = {...draft, answers:values, results, gems, completedAt:Date.now(), score:results.filter(q => q.correct).length};
       wallet.gems += gems; wallet.tests.push(result); wallet.draft = null;

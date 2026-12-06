@@ -46,7 +46,6 @@
       return;
     }
     window.waStop?.();
-    window.waMusicPause?.();
     speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(word);
     utterance.lang = 'en-US';
@@ -64,7 +63,8 @@
 
   function renderMission(state) {
     const date = engine.day();
-    const mission = state.missions[date];
+    const missionKey = state.activeMissions?.[date] || date;
+    const mission = state.missions[missionKey];
     if (!mission) {
       element('p', '오늘의 단어 하나를 네 가지 방법으로 연습해요.');
       button('미션 시작', async () => {
@@ -80,8 +80,13 @@
 
     if (mission.step === 4) {
       element('h2', '오늘의 미션 완료');
-      element('p', '네 단계를 모두 연습했어요! 가족 포인트는 학원 테스트 보석으로 전환해요.');
+      element('p', '잘했어요! 모은 보석을 가족 상점에서 포인트로 바꿀 수 있어요.');
       element('p', '오늘의 단어 · ' + mission.word.w + ' · ' + mission.word.k);
+      button('다음 미션 계속하기', async () => {
+        await game.nextMission(date, missionKey, [...window.WA_WORDS, ...(window.waCustomWords?.() || [])], engine.read('wa-smart-v14', {}));
+        render();
+      });
+      element('p', '오늘 ' + Object.entries(state.missions).filter(([key,m]) => key.split('#')[0] === date && m.step === 4).length + '개 미션 완료 · 💎 ' + game.gems(state) + '개');
       element('a', '가족 보상 상점으로 가기').href = 'adventure.html?view=shop';
       return;
     }
@@ -94,14 +99,14 @@
     if (step === 1 || step === 3) button('🔊 영어 발음 듣기', () => speak(word.w));
 
     async function submit(value) {
-      const result = await game.answer(date, step, value);
+      const result = await game.answer(missionKey, step, value);
       if (result.stale) return render();
       engine.record(result.id, result.correct, 'mission-' + (step + 1),
         step === 3 ? result.expected : undefined, step === 3 ? value : undefined);
       window.waSound?.(result.correct);
       if (result.complete) window.waCatReact?.('reward');
       status.textContent = result.complete ? '오늘의 연습을 마쳤어요!'
-        : result.correct ? '정답이에요!' : '한 번 더 도전해 봐요.';
+        : result.correct ? '정답! 보석 ' + result.earned + '개를 받았어요.' : '한 번 더 도전해 봐요.';
       if (result.correct) {
         render();
         content.querySelector('h2')?.focus();
@@ -123,6 +128,16 @@
       field.autocapitalize = 'none';
       field.spellcheck = false;
       const send = element('button', '확인', form);
+      async function showAnswer() {
+        await game.revealSpelling(missionKey);
+        render();
+      }
+      if (mission.revealed) {
+        field.disabled = true; send.disabled = true;
+        element('p', '정답: ' + question.answer + ' · 정답을 확인한 문제는 보석을 받지 않아요.');
+        button('정답 확인했어요 · 다음으로', async () => {await game.revealSpelling(missionKey, true); render();});
+      } else button('모르겠어요 · 정답 확인', showAnswer);
+
       form.onsubmit = event => {
         event.preventDefault();
         run(() => submit(field.value), send);
@@ -157,13 +172,13 @@
     const wallet = element('div', '');
     wallet.className = 'shop-wallet';
     element('h2', '⭐ ' + (balance * game.pointsPerStamp).toLocaleString('ko-KR') + ' 포인트', wallet);
-    element('p', '💎 테스트 보석 ' + state.testEconomy.gems + '개', wallet);
-    element('p', '테스트 보석 ' + state.testEconomy.gemsPerExchange + '개 → 10포인트 · 일반 연습 보석은 전환되지 않아요.', wallet);
+    element('p', '💎 보석 ' + game.gems(state) + '개', wallet);
+    element('p', '보석 ' + state.testEconomy.gemsPerExchange + '개 → 10포인트 · 연습·미션·시험에서 모은 보석을 사용할 수 있어요.', wallet);
     const convert = button('💎 보석을 10포인트로 전환', async () => {
       await game.exchange(); render(); status.textContent = '10포인트로 전환했어요.';
     }, wallet);
-    convert.disabled = state.testEconomy.gems < state.testEconomy.gemsPerExchange;
-    element('a', '학원 테스트 보석 모으기', wallet).href = 'school.html';
+    convert.disabled = game.gems(state) < state.testEconomy.gemsPerExchange;
+    element('a', '학원마을에서 보석 모으기', wallet).href = 'school.html';
     if (state.testEconomy.conversions.length) {
       const log = element('details', '', wallet);
       element('summary', '포인트 전환 이력', log);
@@ -172,6 +187,7 @@
     }
     element('p', '보상을 신청하면 포인트가 차감돼요. 부모님이 반려하면 다시 돌아와요.');
     if (!state.pin) element('p', '보상을 신청하려면 부모님이 먼저 PIN을 설정해 주세요.');
+    element('p', '보상 기준: 1포인트 = 10원 · 체험 가격은 예상 금액이며 부모님이 조정할 수 있어요.');
     const rewards = state.rewards.filter(reward => reward.active);
     const pending = new Set(state.requests.filter(r => ['pending', 'approved'].includes(r.status)).map(r => r.rewardId));
 
@@ -325,9 +341,9 @@
       clearTimeout(sessionTimer);
       render();
     });
-    element('h2', '테스트 보석 전환 설정');
+    element('h2', '보석 전환 설정');
     const exchangeForm = element('form', '');
-    const threshold = element('input', '', element('label', '10포인트로 바꿀 테스트 보석 수 ', exchangeForm));
+    const threshold = element('input', '', element('label', '10포인트로 바꿀 보석 수 ', exchangeForm));
     threshold.type = 'number'; threshold.min = '1'; threshold.max = '10000'; threshold.required = true;
     threshold.value = state.testEconomy.gemsPerExchange;
     const saveExchange = element('button', '전환 기준 저장', exchangeForm);
@@ -340,7 +356,7 @@
         render(); status.textContent = '전환 기준을 저장했어요.';
       }, saveExchange);
     };
-    element('p', '기존 포인트와 신청 이력은 보존됩니다. 새 보석은 학원 테스트 정답당 10개, 같은 날 같은 문항은 한 번만 지급해요. 오답 재도전은 연습입니다.');
+    element('p', '기존 포인트와 신청 이력은 보존됩니다. 연습·미션 정답당 보석 10개, 학원 시험 테스트 정답당 20개입니다. 시험은 같은 날 같은 문항 한 번만 지급하고 오답 재도전은 연습입니다.');
     history(state, true);
     element('h2', '보상 설정');
     state.rewards.forEach(rewardForm);
