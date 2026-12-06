@@ -46,7 +46,6 @@
       return;
     }
     window.waStop?.();
-    window.waMusicPause?.();
     speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(word);
     utterance.lang = 'en-US';

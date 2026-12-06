@@ -106,7 +106,7 @@ test('cat reactions animate and background music plays independently of effects'
       volume: window.testBackgroundMusic.volume,
       paused: window.testBackgroundMusic.paused
     }));
-    assert.deepEqual(settings, {audio: '/cozy.mp3', volume: 0.2, paused: false});
+    assert.deepEqual(settings, {audio: '/cozy.mp3', volume: 0.1, paused: false});
     await page.getByRole('button', {name: '🔊 효과음 ON'}).click();
     await page.getByRole('button', {name: '🔇 효과음 OFF'}).waitFor();
     assert.equal(await page.evaluate(() => window.testBackgroundMusic.paused), false);
@@ -165,4 +165,41 @@ test('tap, wrong answer and correct answer play their assigned MP3 files', async
   } finally {
     await browser.close();
   }
+});
+
+
+test('music defaults to on at 10%, ducks to 5% for practice/test, and continues during speech',async()=>{
+ const browser=await chromium.launch();try{
+ const page=await browser.newPage();
+ await page.addInitScript(()=>{
+  const NativeAudio=window.Audio;
+  window.Audio=new Proxy(NativeAudio,{construct(target,args){const a=Reflect.construct(target,args);if(/^(cozy|garden)\.mp3$/.test(args[0]))window.testMusic=a;return a;}});
+ });
+ await page.goto('http://127.0.0.1:8000/school.html');
+ assert.equal(await page.getByLabel('배경 음악 켜기').isChecked(),true);
+ await page.getByText('🎵 배경 음악 설정',{exact:true}).click();
+ await page.waitForFunction(()=>window.testMusic.currentTime>0);
+ assert.equal(await page.evaluate(()=>window.testMusic.volume),0.1);
+ await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ await page.waitForFunction(()=>window.testMusic.volume===0.05);
+ // Force speech-busy state and invoke speech to detect any audio pause hook.
+ await page.evaluate(()=>{
+  window.musicPauses=0; window.testMusic.addEventListener('pause',()=>window.musicPauses++);
+  Object.defineProperty(speechSynthesis,'speaking',{configurable:true,get:()=>true});
+  Object.defineProperty(speechSynthesis,'pending',{configurable:true,get:()=>true});
+  window.beforeSpeech=window.testMusic.currentTime;
+  speechSynthesis.speak(new SpeechSynthesisUtterance('Hello, welcome to our learning garden.'));
+ });
+ await page.waitForFunction(()=>window.testMusic.currentTime>window.beforeSpeech+0.8);
+ assert.equal(await page.evaluate(()=>window.musicPauses),0);
+ assert.equal(await page.evaluate(()=>window.testMusic.paused),false);
+ await page.getByRole('button',{name:'← 지도',exact:true}).click();
+ await page.waitForFunction(()=>window.testMusic.volume===0.1);
+ await page.getByRole('radio',{name:'📝 학원 시험 테스트'}).check();
+ await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ await page.waitForFunction(()=>window.testMusic.volume===0.05);
+ await page.getByLabel('배경 음악 켜기').uncheck();
+ await page.reload();assert.equal(await page.getByLabel('배경 음악 켜기').isChecked(),false);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('wa-music')),'off');
+ }finally{await browser.close();}
 });
