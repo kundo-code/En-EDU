@@ -86,6 +86,8 @@ test('world map highlights academy; multiple games and selectable counts drive a
    await page.getByRole('button',{name:i===14?'결과 보기':'다음 문제',exact:true}).click();
  }
  assert.match(await page.locator('#app').innerText(),/15 \/ 15/);
+ assert.match(await page.locator('#practice-combo-result').innerText(),/최고 콤보 15.*30개/);
+ assert.equal(await page.evaluate(()=>WAAdventure.gems()),180);
  assert.equal(await page.evaluate(()=>window.WAAdventure.balance(window.WAAdventure.read())),0);
  await page.getByRole('button',{name:'모험 지도로 돌아가기'}).click();
  await page.getByLabel('끝 UNIT').selectOption('1');
@@ -171,7 +173,7 @@ test('twenty-question matching rounds score pairs once, persist errors and expos
    await page.getByRole('button',{name:round===3?'결과 보기':'계속하기',exact:true}).click();
  }
  assert.match(await page.locator('#app').innerText(),/19 \/ 20/);
- assert.equal(await page.evaluate(()=>window.WAAdventure.gems()),190);
+ assert.equal(await page.evaluate(()=>window.WAAdventure.gems()),220);
  assert.equal(await page.evaluate(()=>matchedWords.length),20);
  assert.equal(await page.evaluate(()=>audioRequests.some(src=>src.includes('sound_garage-cat-meow'))),false);
  assert.equal(await page.evaluate(()=>audioRequests.some(src=>src.includes('tanweraman-angry-cat'))),true);
@@ -216,4 +218,25 @@ test('sentence listening auto-speaks full sentences, slow replay, scoring and of
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
  assert.equal(await page.locator('.sentence-choices button').count(),4);
  }finally{await browser.close();}
+});
+
+test('combo milestones pay once per round even after a wrong answer',async()=>{
+ const browser=await chromium.launch();
+ try {
+  const page=await browser.newPage();
+  await page.goto(root+'/school.html');
+  const earned=await page.evaluate(()=>{
+   pool=W;
+   begin(W.slice(0,20));
+   for(let i=0;i<3;i++) window.waPracticeAnswer(true);
+   window.waPracticeAnswer(false);
+   for(let i=0;i<20;i++) window.waPracticeAnswer(true);
+   result();
+   return WAAdventure.gems();
+  });
+  assert.equal(earned,275);
+  assert.match(await page.locator('#practice-combo-result').innerText(),/최고 콤보 20.*45개/);
+  await page.getByRole('button',{name:'새 문제로 계속 연습'}).click();
+  assert.match(await page.locator('#practice-combo').innerText(),/0콤보.*3문제 더/);
+ } finally {await browser.close();}
 });

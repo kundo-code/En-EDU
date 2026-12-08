@@ -25,11 +25,61 @@
   const app=document.getElementById('app');
   const node=(tag,text,parent=app)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;};
   const action=(text,fn,parent=app)=>{const b=node('button',text,parent);b.type='button';b.onclick=fn;return b;};
+  const milestones = [[3, 5], [5, 5], [10, 10], [15, 10], [20, 15]];
+  let streak = 0;
+  let bestStreak = 0;
+  let bonusGems = 0;
+  const claimed = new Set();
+  const startRound = begin;
+  begin = function (words) {
+    streak = bestStreak = bonusGems = 0;
+    claimed.clear();
+    startRound(words);
+  };
+
+  function showCombo(bonus = 0) {
+    let status = document.getElementById('practice-combo');
+    if (!status) {
+      status = node('p', '');
+      status.id = 'practice-combo';
+      status.setAttribute('role', 'status');
+      app.prepend(status);
+    }
+    const next = milestones.find(([target]) => target > streak && !claimed.has(target));
+    const progress = streak ? `🔥 ${streak}콤보` : '🔥 0콤보';
+    status.textContent = [
+      progress,
+      bonus ? `콤보 보상 +${bonus}💎` : '',
+      next ? `${next[0] - streak}문제 더 맞히면 +${next[1]}💎` : '이번 연습의 콤보 보상 모두 획득'
+    ].filter(Boolean).join(' · ');
+  }
+
+  window.waPracticeAnswer = function (correct) {
+    streak = correct ? streak + 1 : 0;
+    bestStreak = Math.max(bestStreak, streak);
+    const milestone = milestones.find(([target]) => target === streak && !claimed.has(target));
+    const bonus = milestone?.[1] || 0;
+    if (milestone) {
+      claimed.add(streak);
+      bonusGems += bonus;
+    }
+    window.waGrowthAnswer?.(correct, bonus);
+    showCombo(bonus);
+    return streak;
+  };
+
+  const finishRound = result;
+  result = function () {
+    finishRound();
+    const summary = node('p', `🔥 최고 콤보 ${bestStreak} · 💎 콤보 보석 +${bonusGems}개`, app.querySelector('.hero'));
+    summary.id = 'practice-combo-result';
+  };
+
   function record(word,ok,feedbackSound=true) {
     const stats=state.stats[word.id]||{right:0,wrong:0,recovered:true};
     if(ok){score++;state.xp+=10;stats.right++;stats.recovered=true;}
     else {stats.wrong++;stats.recovered=false;miss.push(word);}
-    state.stats[word.id]=stats;save();if(feedbackSound)window.waSound?.(ok);else window.waCatReact?.(ok?'right':'wrong');window.waGrowthAnswer?.(ok);window.waSmartRecord?.('s'+word.id,ok,word.practiceMode);
+    state.stats[word.id]=stats;save();if(feedbackSound)window.waSound?.(ok);else window.waCatReact?.(ok?'right':'wrong');window.waPracticeAnswer(ok);window.waSmartRecord?.('s'+word.id,ok,word.practiceMode);
   }
   function frame(title,count=1){
     window.speechSynthesis?.cancel();app.replaceChildren();
@@ -46,10 +96,11 @@
   }
   question=function(){
     const word=queue[idx];
-    if(word.practiceMode==='speak')return speaking(word);
-    if(word.practiceMode==='match')return matching();
-    if(word.practiceMode==='sentence')return listening(word);
-    window.speechSynthesis?.cancel();return originalQuestion();
+    if(word.practiceMode==='speak') speaking(word);
+    else if(word.practiceMode==='match') matching();
+    else if(word.practiceMode==='sentence') listening(word);
+    else {window.speechSynthesis?.cancel();originalQuestion();}
+    showCombo();
   };
 
   let recognition=null;
@@ -108,6 +159,7 @@
       stopRecognition();
       mic.disabled = true;
       skip.disabled = true;
+      streak = 0;
       onward(1, box).click();
     }, box);
     // Leaving this view must release the microphone and ignore late results.
@@ -138,7 +190,7 @@
         cards.forEach(col=>{const card=col.get(a.id);card.disabled=true;card.classList.add('matched');card.setAttribute('aria-pressed','false');});
         feedback.textContent=wrong.has(a.id)?'잘 연결했어요! 이 단어는 오답 복습에서 다시 만나요.':'잘 연결했어요! +10 보석';
       }else{
-        if(!wrong.has(a.id)){wrong.add(a.id);record(a,false);}else window.waSound?.(false);
+        if(!wrong.has(a.id)){wrong.add(a.id);record(a,false);}else {streak=0;showCombo();window.waSound?.(false);}
         feedback.textContent='짝이 달라요. 다시 연결해 보세요.';
         selected.forEach((w,i)=>cards[i].get(w.id).setAttribute('aria-pressed','false'));
       }
