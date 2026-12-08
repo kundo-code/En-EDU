@@ -150,7 +150,7 @@ test('twenty-question matching rounds score pairs once, persist errors and expos
  });
  await page.goto(root+'/school.html');
  assert.equal(await page.getByLabel('문제 수',{exact:false}).inputValue(),'20');
- assert.equal(await page.locator('.academy-games input:checked').count(),6);
+ assert.equal(await page.locator('.academy-games input:checked').count(),7);
  for(const key of ['meaning','listen','blank','write','match','sentence','speak'])await page.locator('.academy-games input[value="'+key+'"]').uncheck();
  await page.getByRole('checkbox',{name:'단어·뜻 짝짓기',exact:true}).check();
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
