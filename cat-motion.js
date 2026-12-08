@@ -43,7 +43,7 @@
   window.waCatPortrait = portrait;
   window.waCatRefresh = () => {
     for (const el of document.querySelectorAll('.wa-fox,.wa-companion-pet')) {
-      const next = portrait(el.matches('.wa-fox') ? '76px' : '96px');
+      const next = portrait(el.matches('.wa-fox') ? '100%' : '96px');
       if (el.firstElementChild?.outerHTML !== next.outerHTML) el.replaceChildren(next);
     }
   };

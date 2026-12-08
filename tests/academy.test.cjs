@@ -74,3 +74,19 @@ test('overlapping UNIT ranges do not duplicate paid question keys',async()=>{
  const retry=await exam.start(words,1,2,result.results);const fixed=await exam.submit(retry.id,retry.questions.map(q=>q.answer));
  assert.equal(fixed.score,15);assert.equal(fixed.gems,0);assert.equal(game.read().testEconomy.tests.length,2);
  });
+
+test('configured 20-question exams award 200 XP for a perfect score only once per submission', async () => {
+  const {exam,game}=setup();
+  for(const count of [5,10,15,20,'all']) {
+    const questions=exam.questions(words,1,2,count);
+    assert.equal(questions.length,count==='all'?20:count);
+    assert.equal(new Set(questions.map(q=>q.key)).size,questions.length);
+  }
+  const draft=await exam.start(words,1,2,null,'20');
+  const answers=draft.questions.map(q=>q.answer);
+  const results=await Promise.all([exam.submit(draft.id,answers),exam.submit(draft.id,answers)]);
+  assert.ok(results.every(result=>result.score===20&&result.bonusXP===200));
+  assert.equal(game.read().testEconomy.bonusXP,200);
+  const retry=await exam.start(words,1,2,draft.questions);
+  assert.equal((await exam.submit(retry.id,answers)).bonusXP,0);
+});

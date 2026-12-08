@@ -25,11 +25,61 @@
   const app=document.getElementById('app');
   const node=(tag,text,parent=app)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;};
   const action=(text,fn,parent=app)=>{const b=node('button',text,parent);b.type='button';b.onclick=fn;return b;};
+  const milestones = [[3, 5], [5, 5], [10, 10], [15, 10], [20, 15]];
+  let streak = 0;
+  let bestStreak = 0;
+  let bonusGems = 0;
+  const claimed = new Set();
+  const startRound = begin;
+  begin = function (words) {
+    streak = bestStreak = bonusGems = 0;
+    claimed.clear();
+    startRound(words);
+  };
+
+  function showCombo(bonus = 0) {
+    let status = document.getElementById('practice-combo');
+    if (!status) {
+      status = node('p', '');
+      status.id = 'practice-combo';
+      status.setAttribute('role', 'status');
+      app.prepend(status);
+    }
+    const next = milestones.find(([target]) => target > streak && !claimed.has(target));
+    const progress = streak ? `🔥 ${streak}콤보` : '🔥 0콤보';
+    status.textContent = [
+      progress,
+      bonus ? `콤보 보상 +${bonus}💎` : '',
+      next ? `${next[0] - streak}문제 더 맞히면 +${next[1]}💎` : '이번 연습의 콤보 보상 모두 획득'
+    ].filter(Boolean).join(' · ');
+  }
+
+  window.waPracticeAnswer = function (correct) {
+    streak = correct ? streak + 1 : 0;
+    bestStreak = Math.max(bestStreak, streak);
+    const milestone = milestones.find(([target]) => target === streak && !claimed.has(target));
+    const bonus = milestone?.[1] || 0;
+    if (milestone) {
+      claimed.add(streak);
+      bonusGems += bonus;
+    }
+    window.waGrowthAnswer?.(correct, bonus);
+    showCombo(bonus);
+    return streak;
+  };
+
+  const finishRound = result;
+  result = function () {
+    finishRound();
+    const summary = node('p', `🔥 최고 콤보 ${bestStreak} · 💎 콤보 보석 +${bonusGems}개`, app.querySelector('.hero'));
+    summary.id = 'practice-combo-result';
+  };
+
   function record(word,ok,feedbackSound=true) {
     const stats=state.stats[word.id]||{right:0,wrong:0,recovered:true};
     if(ok){score++;state.xp+=10;stats.right++;stats.recovered=true;}
     else {stats.wrong++;stats.recovered=false;miss.push(word);}
-    state.stats[word.id]=stats;save();if(feedbackSound)window.waSound?.(ok);else window.waCatReact?.(ok?'right':'wrong');window.waGrowthAnswer?.(ok);window.waSmartRecord?.('s'+word.id,ok,word.practiceMode);
+    state.stats[word.id]=stats;save();if(feedbackSound)window.waSound?.(ok);else window.waCatReact?.(ok?'right':'wrong');window.waPracticeAnswer(ok);window.waSmartRecord?.('s'+word.id,ok,word.practiceMode);
   }
   function frame(title,count=1){
     window.speechSynthesis?.cancel();app.replaceChildren();
@@ -42,14 +92,15 @@
     const b=action(idx+count>=queue.length?'결과 보기':'계속하기',()=>{
       b.disabled=true;window.speechSynthesis?.cancel();idx+=count;
       if(idx<queue.length)question();else result();
-    },box);b.className='primary';
+    },box);b.className='primary';return b;
   }
   question=function(){
     const word=queue[idx];
-    if(word.practiceMode==='speak')return speaking(word);
-    if(word.practiceMode==='match')return matching();
-    if(word.practiceMode==='sentence')return listening(word);
-    window.speechSynthesis?.cancel();return originalQuestion();
+    if(word.practiceMode==='speak') speaking(word);
+    else if(word.practiceMode==='match') matching();
+    else if(word.practiceMode==='sentence') listening(word);
+    else {window.speechSynthesis?.cancel();originalQuestion();}
+    showCombo();
   };
 
   let recognition=null;
@@ -66,22 +117,51 @@
     const mic=action('🎤 말하기 시작',()=>{
       if(done||recognition)return;
       window.waStop?.();window.speechSynthesis?.cancel();
-      const r=new Recognition();recognition=r;r.lang='en-US';r.interimResults=false;r.maxAlternatives=3;mic.disabled=true;
-      status.textContent='듣고 있어요…';
-      r.onresult=e=>{
-        if(!box.isConnected)return stopRecognition();
-        const texts=Array.from(e.results[0]).map(a=>a.transcript);
-        const normalize=s=>s.toLowerCase().replace(/[.,!?]/g,'').trim().replace(/^(a|an|to) /,'').replace(/\s+/g,' ');
-        if(texts.some(t=>normalize(t)===normalize(word.w)||normalize(t)===normalize(word.display||word.w)))finish(true);
-        else {status.textContent='들린 말: '+texts[0]+' · 다시 말하거나 아래 복습 버튼을 눌러 주세요.';stopRecognition();mic.disabled=false;}
+      const r = new Recognition();
+      recognition = r;
+      r.lang = 'en-US';
+      r.interimResults = true;
+      r.maxAlternatives = 5;
+      mic.disabled = true;
+      status.textContent = '마이크 준비 중…';
+      r.onaudiostart = () => { status.textContent = '지금 말해 주세요.'; };
+      r.onspeechstart = () => { status.textContent = '목소리를 듣고 있어요…'; };
+      const normalize = text => text.normalize('NFKC').toLowerCase()
+        .replace(/[^a-z0-9'’ ]/g, ' ').replace(/[’]/g, "'")
+        .trim().replace(/\s+/g, ' ').replace(/^(a|an|the|to) /, '');
+      const targets = new Set([normalize(word.w), normalize(word.display || word.w)]);
+      let transcript = '';
+      r.onresult = event => {
+        if (recognition !== r || !box.isConnected) return;
+        const result = event.results[event.resultIndex ?? 0];
+        const alternatives = Array.from(result);
+        transcript = alternatives[0]?.transcript || '';
+        const matched = alternatives.some(({transcript, confidence}) =>
+          targets.has(normalize(transcript)) && (result.isFinal !== false || confidence >= 0.75));
+        if (matched) return finish(true);
+        if (result.isFinal) status.textContent = '들린 말: ' + transcript + ' · 다시 말해 보세요.';
       };
       r.onerror=e=>{status.textContent=({'not-allowed':'마이크 권한을 허용해 주세요.','no-speech':'목소리를 듣지 못했어요. 다시 말해 주세요.',network:'네트워크를 확인해 주세요.','audio-capture':'마이크를 찾지 못했어요.'}[e.error]||'음성 인식을 시작하지 못했어요. 다시 시도해 주세요.');recognition=null;mic.disabled=false;};
-      r.onend=()=>{if(recognition===r)recognition=null;if(!done)mic.disabled=false;};
+      r.onend = () => {
+        if (recognition !== r) return;
+        recognition = null;
+        mic.disabled = false;
+        status.textContent = transcript ? '들린 말: ' + transcript + ' · 다시 말해 보세요.' : '목소리를 듣지 못했어요. 다시 말해 주세요.';
+      };
       try{r.start();}catch(e){recognition=null;mic.disabled=false;status.textContent='마이크를 시작하지 못했어요. 다시 시도해 주세요.';}
     },box);
     if(!Recognition){mic.disabled=true;status.textContent='이 브라우저는 음성 인식을 지원하지 않아요. 발음을 듣고 따라 말하거나 다른 게임을 선택해 주세요.';}
     action('🔊 발음 듣기',()=>{stopRecognition();if(!done&&Recognition)mic.disabled=false;speak(word.display||word.w);},box);
     const skip=action('아직 어려워요 · 오답 복습에 넣기',()=>finish(false),box);
+    action('채점 없이 다음 문제', () => {
+      if (done) return;
+      done = true;
+      stopRecognition();
+      mic.disabled = true;
+      skip.disabled = true;
+      streak = 0;
+      onward(1, box).click();
+    }, box);
     // Leaving this view must release the microphone and ignore late results.
     const observer=new MutationObserver(()=>{if(!box.isConnected){stopRecognition();observer.disconnect();}});observer.observe(app,{childList:true});
   }
@@ -110,7 +190,7 @@
         cards.forEach(col=>{const card=col.get(a.id);card.disabled=true;card.classList.add('matched');card.setAttribute('aria-pressed','false');});
         feedback.textContent=wrong.has(a.id)?'잘 연결했어요! 이 단어는 오답 복습에서 다시 만나요.':'잘 연결했어요! +10 보석';
       }else{
-        if(!wrong.has(a.id)){wrong.add(a.id);record(a,false);}else window.waSound?.(false);
+        if(!wrong.has(a.id)){wrong.add(a.id);record(a,false);}else {streak=0;showCombo();window.waSound?.(false);}
         feedback.textContent='짝이 달라요. 다시 연결해 보세요.';
         selected.forEach((w,i)=>cards[i].get(w.id).setAttribute('aria-pressed','false'));
       }

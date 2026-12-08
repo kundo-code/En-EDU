@@ -24,7 +24,7 @@
       ['day-plan', '📋', '하루 계획 직접 정하기', '', 200]
     ]],
     ['growth', '📖 배움과 성장', [
-      ['book', '📚', '갖고 싶은 책 한 권', '', 200],
+      ['book', '📚', '갖고 싶은 책 한 권', '', 800],
       ['hobby', '🥁', '새로운 취미 체험하기', '베이킹·그림·댄스 등', 250],
       ['tools', '✏️', '특별한 공부 도구', '예쁜 필통·스티커 등', 180]
     ]],
@@ -73,6 +73,11 @@
         if (reward.id === 'park') reward.active = true;
       }
       state.rewardPricesV2 = true;
+    }
+    if (!state.bookPriceV3) {
+      const book = state.rewards.find(reward => reward.id === 'family-v1-book');
+      if (book) book.cost = 800 / pointsPerStamp;
+      state.bookPriceV3 = true;
     }
     return state;
   }
