@@ -34,10 +34,10 @@ test('spelling permits case, spacing and articles without accepting typos; POS a
   for(const value of ['n.','noun','명사'])assert.ok(exam.correct({type:'pos',answer:'noun'},value));
   assert.equal(exam.correct({type:'pos',answer:'noun'},'d'),false);
 });
-test('draft resumes; incomplete submissions do not pay; simultaneous submissions and repeated tests cannot duplicate gems',async()=>{
+test('draft resumes; simultaneous submissions and repeated tests cannot duplicate gems',async()=>{
   const {exam,game}=setup();const draft=await exam.start(words,1,2);
   await exam.save(draft.id,['excited']);assert.equal(game.read().testEconomy.draft.answers[0],'excited');
-  await assert.rejects(exam.submit(draft.id,['excited']),/빈칸/);
+  
   const values=draft.questions.map(q=>q.answer);
   const results=await Promise.all([exam.submit(draft.id,values),exam.submit(draft.id,values)]);
   assert.equal(results[0].score,15);assert.equal(game.read().testEconomy.gems,300);assert.equal(game.read().testEconomy.tests.length,1);
@@ -65,3 +65,12 @@ test('overlapping UNIT ranges do not duplicate paid question keys',async()=>{
   const result=await exam.submit(next.id,next.questions.map(q=>q.answer));assert.equal(result.gems,newKeys*20);
   assert.equal(Object.keys(game.read().testEconomy.claims).length,count+newKeys);
 });
+
+ test('blank answers are graded as wrong and are retryable without duplicate rewards',async()=>{
+ const {exam,game}=setup(); const draft=await exam.start(words,1,2);
+ const result=await exam.submit(draft.id,[]);
+ assert.equal(result.score,0);assert.equal(result.gems,0);assert.equal(result.results.length,15);
+ assert.ok(result.results.every(q=>!q.correct&&q.value===''));
+ const retry=await exam.start(words,1,2,result.results);const fixed=await exam.submit(retry.id,retry.questions.map(q=>q.answer));
+ assert.equal(fixed.score,15);assert.equal(fixed.gems,0);assert.equal(game.read().testEconomy.tests.length,2);
+ });
