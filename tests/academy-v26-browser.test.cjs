@@ -40,8 +40,8 @@ test('OCR preview imports multiple UNITs atomically and retains unknown lines fo
  await page.evaluate(()=>{
   window.Tesseract={createWorker:async()=>({setParameters:async()=>{},terminate:async()=>{},recognize:async()=>({data:{text:'Basic 3\nUNIT 1\nto giggle : 피식 웃다\nUNIT 2\na land : 나라'}})})};
  });
- const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
- await page.locator('#photo').setInputFiles({name:'vocab.png',mimeType:'image/png',buffer:png});await page.waitForFunction(()=>document.getElementById('status').textContent.includes('인식 후보'));
+ const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=400;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,400,400);return c.toDataURL('image/png').split(',')[1];}),'base64');
+ await page.locator('#photo').setInputFiles({name:'vocab.png',mimeType:'image/png',buffer:png});await page.waitForFunction(()=>!document.getElementById('save').disabled);assert.match(await page.locator('#status').innerText(),/인식 후보/);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-custom-v15')||'{"words":[]}').words.length),0);
  await page.locator('#entry').fill('BOOK: Basic 3\nUNIT 1\nto giggle : 피식 웃다\nUNIT 2\na land : 나라');await page.getByRole('button',{name:'검수 완료 · 저장'}).click();
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-custom-v15')).words.map(w=>w.u)),['1','2']);

@@ -123,6 +123,7 @@ test('legacy photo OCR recognizes a synthetic vocabulary sheet', async () => {
     await page.setContent('<main style="font: bold 62px Arial; padding: 45px; color: black; background: white">apple : fruit<br>cherry : fruit</main>');
     const sheet = await page.locator('main').screenshot();
     await page.goto('http://127.0.0.1:8000/library.html');
+    await page.locator('#ocr-layout').selectOption('one');
     await page.locator('#photo').setInputFiles({name: 'vocabulary.png', mimeType: 'image/png', buffer: sheet});
     await page.getByText(/인식 완료.*검수하세요/).waitFor({timeout: 60000});
     const recognized = await page.locator('#entry').inputValue();

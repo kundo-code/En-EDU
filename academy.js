@@ -49,7 +49,7 @@
   function heading(text) {app.replaceChildren(); button('← 학원마을 지도', () => home()); el('h1', text);}
   function options(parent, label, id, values, value) {
     const wrap = el('label', label, parent); wrap.htmlFor = id;
-    const select = el('select', '', wrap); select.id = id;
+    const select = el('select', '', wrap); select.id = id; select.setAttribute('aria-label',label);
     values.forEach(([v, title]) => {const opt = el('option', title, select); opt.value = v;}); select.value = value; return select;
   }
   home = function () {

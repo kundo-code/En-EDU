@@ -63,7 +63,7 @@
         try{
           const cols=layout.value==='two'?2:1;
           // Read the full header separately so both halves share the book name.
-          const header=document.createElement('canvas');header.width=Math.min(2200,bitmap.width);header.height=Math.round(header.width*bitmap.height/bitmap.width*.10);
+          const header=document.createElement('canvas');header.width=Math.min(2200,bitmap.width);header.height=Math.max(1,Math.round(header.width*bitmap.height/bitmap.width*.10));
           header.getContext('2d').drawImage(bitmap,0,0,bitmap.width,bitmap.height*.10,0,0,header.width,header.height);
           const head=(await worker.recognize(header)).data.text;
           const match=head.match(/(?:Basic|Juni[oa]r)\s*\d+/i);const book=canonicalBook(match?.[0]||$('book').value);
@@ -80,7 +80,7 @@
       }
       $('entry').value=[previous,...chunks].filter(Boolean).join('\n');
       const parsed=parse($('entry').value,$('book').value,$('unit').value);
-      status('인식 후보 '+parsed.rows.length+'개 · 확인 필요 '+parsed.warnings.length+'줄. BOOK: 교재명 / UNIT 번호를 확인한 뒤 검수 완료·저장을 눌러 주세요.');
+      status('인식 완료 · 인식 후보 '+parsed.rows.length+'개 · 확인 필요 '+parsed.warnings.length+'줄. BOOK: 교재명 / UNIT 번호와 단어를 검수하세요. 확인 후 검수 완료·저장을 눌러 주세요.');
     }catch(e){status('OCR 실패: '+e.message+' 기존 입력은 유지했어요.');}
     finally{try{await worker?.terminate();}finally{worker=null;busy=false;$('save').disabled=false;$('photo').disabled=false;$('camera').disabled=false;}}
   }
