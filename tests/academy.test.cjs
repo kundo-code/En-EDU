@@ -37,7 +37,7 @@ test('spelling permits case, spacing and articles without accepting typos; POS a
 test('draft resumes; simultaneous submissions and repeated tests cannot duplicate gems',async()=>{
   const {exam,game}=setup();const draft=await exam.start(words,1,2);
   await exam.save(draft.id,['excited']);assert.equal(game.read().testEconomy.draft.answers[0],'excited');
-  
+
   const values=draft.questions.map(q=>q.answer);
   const results=await Promise.all([exam.submit(draft.id,values),exam.submit(draft.id,values)]);
   assert.equal(results[0].score,15);assert.equal(game.read().testEconomy.gems,300);assert.equal(game.read().testEconomy.tests.length,1);

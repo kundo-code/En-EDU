@@ -205,13 +205,16 @@
     el('p',`${result.score} / ${result.questions.length} 정답 · ${Math.round(result.score/result.questions.length*100)}점`).className='stat';
     el('p',`이번에 받은 보석 ${result.gems}개 · 잔액 ${game.gems()}개`);
     el('p','같은 날 이미 보상받은 문항과 오답 연습은 보석이 추가되지 않아요.').className='muted';
-    el('h2','오답 노트 · 틀린 문제와 미응답');
-    result.results.map((q,i)=>({...q,number:i+1})).sort((a,b)=>Number(a.correct)-Number(b.correct)).forEach((q)=>{
-      const row=el('article','');row.className='test-review'+(q.correct?'':' wrong');
-      el('strong',`${q.number}. ${q.correct?'✓ 정답':'다시 기억해요'} · ${q.prompt}`,row);
-      el('p','내 답: '+(q.value||'미응답')+' / 정답: '+q.answer,row);
-    });
     const wrong=result.results.filter(q=>!q.correct);
+    el('h2','오답 노트 · 틀린 문제와 미응답 '+wrong.length+'개');
+    if(!wrong.length)el('p','모두 맞혔어요! 복습할 오답이 없어요.');
+    const correctDetails=el('details','');el('summary','맞힌 문제 보기 · '+result.score+'개',correctDetails);
+    result.results.forEach((q,i)=>{
+      const row=el('article','',q.correct?correctDetails:app);row.className='test-review'+(q.correct?'':' wrong');
+      el('strong',`${i+1}. ${q.correct?'✓ 정답':'다시 기억해요'} · ${q.prompt}`,row);
+      el('p','내 답: '+(q.value.trim()?q.value:'미응답')+' / 정답: '+q.answer,row);
+    });
+    app.append(correctDetails);
     if(wrong.length)button('틀린 문제 다시 연습',async()=>{activate(result.book||'Junior 1');await exam.start(W,result.from,result.to,wrong);renderPaper();});
     button('다른 UNIT 선택',()=>home());
     el('a','가족 보상 상점으로 가기').href='adventure.html?view=shop';
@@ -219,7 +222,7 @@
   function renderHistory(){
     heading('테스트 기록');const tests=game.read().testEconomy.tests;
     if(!tests.length)el('p','아직 제출한 테스트가 없어요.');
-    [...tests].reverse().forEach(test=>button(`${new Date(test.completedAt).toLocaleString('ko-KR')} · UNIT ${test.from}–${test.to} · ${test.score}/${test.questions.length}${test.retry?' · 오답 연습':''}`,()=>renderResult(test)));
+    [...tests].reverse().forEach(test=>button(`${new Date(test.completedAt).toLocaleString('ko-KR')} · ${test.book||'Junior 1'} · UNIT ${test.from}–${test.to} · ${test.score}/${test.questions.length}${test.retry?' · 오답 연습':''}`,()=>renderResult(test)));
   }
   try {home();}catch(e){notice(e.message);}
 })();
