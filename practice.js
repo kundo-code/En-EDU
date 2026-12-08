@@ -103,22 +103,18 @@
     showCombo();
   };
 
-  let recognition=null;
-  function stopRecognition(){if(recognition){const active=recognition;recognition=null;active.onresult=active.onerror=active.onend=null;active.abort();}}
+  let recognition=null, activeMic=null;
+  function stopRecognition(){if(recognition){const active=recognition;recognition=null;if(activeMic)activeMic.disabled=false;activeMic=null;active.onaudiostart=active.onspeechstart=active.onresult=active.onerror=active.onend=null;active.abort();}}
   window.addEventListener('pagehide',stopRecognition);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRecognition();});
-  function speaking(word){
-    stopRecognition();const box=frame('영어 철자를 보고 소리 내어 말해요');let done=false;
-    node('div',word.display||word.w,box).className='word';node('p',word.k,box);
-    const status=node('p','마이크를 누른 뒤 영어 단어를 말해 주세요.',box);status.setAttribute('role','status');
-    node('small','브라우저 음성 인식으로 단어를 확인해요. 정밀한 발음 점수는 아니며, 인터넷 연결과 마이크 권한이 필요할 수 있어요.',box);
+  function recognizeWord(word,mic,status,box,onMatch) {
     const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const finish=ok=>{if(done)return;done=true;stopRecognition();record(word,ok);mic.disabled=true;skip.disabled=true;status.textContent=ok?'잘 말했어요! +10 보석':'이 단어는 오답 복습에서 다시 만나요.';onward(1,box);};
-    const mic=action('🎤 말하기 시작',()=>{
-      if(done||recognition)return;
+    if(!Recognition){status.textContent='이 브라우저는 음성 인식을 지원하지 않아요.';return;}
+    stopRecognition();
       window.waStop?.();window.speechSynthesis?.cancel();
       const r = new Recognition();
       recognition = r;
+      activeMic = mic;
       r.lang = 'en-US';
       r.interimResults = true;
       r.maxAlternatives = 5;
@@ -138,17 +134,35 @@
         transcript = alternatives[0]?.transcript || '';
         const matched = alternatives.some(({transcript, confidence}) =>
           targets.has(normalize(transcript)) && (result.isFinal !== false || confidence >= 0.75));
-        if (matched) return finish(true);
+        if (matched) { stopRecognition(); onMatch(); return; }
         if (result.isFinal) status.textContent = '들린 말: ' + transcript + ' · 다시 말해 보세요.';
       };
-      r.onerror=e=>{status.textContent=({'not-allowed':'마이크 권한을 허용해 주세요.','no-speech':'목소리를 듣지 못했어요. 다시 말해 주세요.',network:'네트워크를 확인해 주세요.','audio-capture':'마이크를 찾지 못했어요.'}[e.error]||'음성 인식을 시작하지 못했어요. 다시 시도해 주세요.');recognition=null;mic.disabled=false;};
+      r.onerror=e=>{status.textContent=({'not-allowed':'마이크 권한을 허용해 주세요.','no-speech':'목소리를 듣지 못했어요. 다시 말해 주세요.',network:'네트워크를 확인해 주세요.','audio-capture':'마이크를 찾지 못했어요.'}[e.error]||'음성 인식을 시작하지 못했어요. 다시 시도해 주세요.');recognition=null;activeMic=null;mic.disabled=false;};
       r.onend = () => {
         if (recognition !== r) return;
         recognition = null;
+        activeMic = null;
         mic.disabled = false;
         status.textContent = transcript ? '들린 말: ' + transcript + ' · 다시 말해 보세요.' : '목소리를 듣지 못했어요. 다시 말해 주세요.';
       };
-      try{r.start();}catch(e){recognition=null;mic.disabled=false;status.textContent='마이크를 시작하지 못했어요. 다시 시도해 주세요.';}
+      try{r.start();}catch(e){recognition=null;activeMic=null;mic.disabled=false;status.textContent='마이크를 시작하지 못했어요. 다시 시도해 주세요.';}
+  }
+  window.waUnitSpeaking = (word,mic,status,table) => {
+    recognizeWord(word,mic,status,table,()=>{
+      status.textContent='잘 말했어요!';
+    });
+  };
+  window.waStopSpeaking = stopRecognition;
+
+  function speaking(word){
+    stopRecognition();const box=frame('영어 철자를 보고 소리 내어 말해요');let done=false;
+    node('div',word.display||word.w,box).className='word';node('p',word.k,box);
+    const status=node('p','마이크를 누른 뒤 영어 단어를 말해 주세요.',box);status.setAttribute('role','status');
+    node('small','브라우저 음성 인식으로 단어를 확인해요. 정밀한 발음 점수는 아니며, 인터넷 연결과 마이크 권한이 필요할 수 있어요.',box);
+    const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    const finish=ok=>{if(done)return;done=true;stopRecognition();record(word,ok);mic.disabled=true;skip.disabled=true;status.textContent=ok?'잘 말했어요! +10 보석':'이 단어는 오답 복습에서 다시 만나요.';onward(1,box);};
+    const mic=action('🎤 말하기 시작',()=>{
+      if(!done) recognizeWord(word,mic,status,box,()=>finish(true));
     },box);
     if(!Recognition){mic.disabled=true;status.textContent='이 브라우저는 음성 인식을 지원하지 않아요. 발음을 듣고 따라 말하거나 다른 게임을 선택해 주세요.';}
     action('🔊 발음 듣기',()=>{stopRecognition();if(!done&&Recognition)mic.disabled=false;speak(word.display||word.w);},box);

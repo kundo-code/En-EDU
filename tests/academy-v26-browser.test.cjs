@@ -10,6 +10,24 @@ test('grouped map, original spellings, blank exam submission and custom upload m
  assert.ok(review && exchange && review.x+review.width<=exchange.x && Math.abs(review.y-exchange.y)<2);
  await page.locator('.academy-map details').filter({has:page.locator('summary',{hasText:'Junior'})}).getByRole('button',{name:'UNIT 3 · 10단어',exact:true}).click();
  assert.equal(await page.locator('.unit-word-table tr').count(),10);assert.match(await page.locator('.unit-word-table').innerText(),/to call/);assert.match(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
+ await page.getByRole('button',{name:'스펠링 전체 가리기'}).click();
+ assert.doesNotMatch(await page.locator('.unit-word-table').innerText(),/to call/);
+ assert.match(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
+ await page.getByRole('button',{name:'뜻 전체 가리기'}).click();
+ assert.doesNotMatch(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
+ await page.getByRole('button',{name:'스펠링 전체 보이기'}).click();
+ assert.match(await page.locator('.unit-word-table').innerText(),/to call/);
+ await page.evaluate(()=>{window.SpeechRecognition=class {
+  start(){this.onresult({results:[[{transcript:'to call'}]]});}
+  abort(){}
+ };});
+ const callRow=page.locator('.unit-word-table tr').filter({hasText:'to call'});
+ const listen=await callRow.getByRole('button',{name:'🔊 듣기'}).boundingBox();
+ const mic=callRow.getByRole('button',{name:'🎤 말하기'});
+ assert.ok((await mic.boundingBox()).x>=listen.x+listen.width);
+ await mic.click();
+ assert.equal(await callRow.getByRole('status').innerText(),'잘 말했어요!');
+ assert.equal(await page.evaluate(()=>WAAdventure.gems()),0);
  await page.getByRole('button',{name:'← 학원마을 지도',exact:true}).click();
  await page.getByLabel('교재 선택',{exact:true}).selectOption('Basic 3');
  await page.getByRole('radio',{name:'📝 학원 시험 테스트'}).check();await page.getByRole('button',{name:'선택한 범위로 시작'}).click();

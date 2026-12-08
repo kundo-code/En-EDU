@@ -171,8 +171,44 @@
   // Each map tile opens the complete unit vocabulary before practice.
   unit = n => {
     from=n;to=n;heading(selectedBook+' · UNIT '+n);el('p',U[n-1]);
-    const table=el('table','');table.className='unit-word-table';
-    for(const w of W.filter(w=>w.u===n)){const row=el('tr','',table);el('td',w.display||w.w,row);el('td',w.k,row);button('🔊 듣기',()=>speak(w.display||w.w),el('td','',row));}
+    const controls=el('div','');
+    controls.className='unit-word-controls';
+    const table=el('table','');
+    table.className='unit-word-table';
+    for(const [name,label] of [['spelling','스펠링'],['meaning','뜻']]){
+      const toggle=button(label+' 전체 가리기',()=>{
+        const hidden=toggle.getAttribute('aria-pressed')!=='true';
+        toggle.setAttribute('aria-pressed',String(hidden));
+        toggle.textContent=label+(hidden?' 전체 보이기':' 전체 가리기');
+        for(const cell of table.querySelectorAll('[data-word-field="'+name+'"]')){
+          cell.firstElementChild.hidden=hidden;
+          cell.lastElementChild.hidden=!hidden;
+        }
+      },controls);
+      toggle.setAttribute('aria-pressed','false');
+    }
+    const observer=new MutationObserver(()=>{
+      if(!table.isConnected){window.waStopSpeaking();observer.disconnect();}
+    });
+    observer.observe(app,{childList:true});
+    for(const w of W.filter(w=>w.u===n)){
+      const row=el('tr','',table);
+      for(const [name,value] of [['spelling',w.display||w.w],['meaning',w.k]]){
+        const cell=el('td','',row);
+        cell.dataset.wordField=name;
+        el('span',value,cell);
+        el('span','•••',cell).hidden=true;
+      }
+      const cell=el('td','',row);
+      const actions=el('div','',cell);
+      actions.className='unit-word-actions';
+      const status=el('small','',cell);
+      status.setAttribute('role','status');
+      button('🔊 듣기',()=>{window.waStopSpeaking();speak(w.display||w.w);},actions);
+      const mic=el('button','🎤 말하기',actions);
+      mic.type='button';
+      mic.onclick=()=>window.waUnitSpeaking(w,mic,status,table);
+    }
     button('이 UNIT 게임·시험 시작',()=>{home();app.querySelector('.academy-setup').scrollIntoView();}).className='primary';
   };
   function renderPaper() {
