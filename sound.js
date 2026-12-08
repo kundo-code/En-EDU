@@ -4,7 +4,43 @@
   wrong: new Audio('sfx/tanweraman-angry-cat-hq-sound-effect-240675.mp3')
 };
 for (const clip of Object.values(clips)) clip.preload = 'auto';
-let activeClip;try{enabled=localStorage.getItem('wa-sound')!=='off';volume=Math.max(0,Math.min(1,Number(localStorage.getItem('wa-volume')??65)/100))}catch(e){}const btn=document.createElement('button');btn.type='button';btn.style.cssText='position:fixed;right:12px;bottom:12px;z-index:1000;padding:9px 12px;font-size:13px;background:white;border:2px solid #b8d4b5;border-radius:18px;color:#286b43;box-shadow:0 2px 8px #0002';function label(){btn.textContent=enabled?'🔊 효과음 ON':'🔇 효과음 OFF';btn.setAttribute('aria-pressed',String(enabled))}label();document.body.appendChild(btn);if(document.querySelector('nav'))btn.style.bottom='calc(78px + env(safe-area-inset-bottom))';const slider=document.createElement('input');slider.type='range';slider.min=0;slider.max=100;slider.value=Math.round(volume*100);slider.setAttribute('aria-label','효과음 음량');slider.style.cssText='position:fixed;right:12px;top:12px;width:75px;z-index:1000';slider.oninput=()=>{volume=Number(slider.value)/100;try{localStorage.setItem('wa-volume',slider.value)}catch(e){}stop()};document.body.append(slider);document.body.style.paddingBottom='65px';function stop(){epoch++;activeClip?.pause();voices.forEach(o=>{try{o.stop()}catch(e){}});voices=[]}function play(type){window.waCatReact?.(type);if(!enabled||volume===0)return;const clip = clips[type.startsWith('combo') ? 'right' : type];
+let activeClip;
+try {
+  enabled = localStorage.getItem('wa-sound') !== 'off';
+  const saved = Number(localStorage.getItem('wa-volume') ?? 65);
+  if (Number.isFinite(saved)) volume = Math.max(0, Math.min(1, saved / 100));
+} catch {}
+const settings = document.createElement('fieldset');
+settings.id = 'wa-effects-settings';
+const legend = document.createElement('legend');
+legend.textContent = '효과음';
+const btn = document.createElement('button');
+btn.type = 'button';
+function label() {
+  btn.textContent = enabled ? '🔊 효과음 ON' : '🔇 효과음 OFF';
+  btn.setAttribute('aria-pressed', String(enabled));
+}
+label();
+const slider = document.createElement('input');
+slider.type = 'range';
+slider.min = 0;
+slider.max = 100;
+slider.value = Math.round(volume * 100);
+slider.setAttribute('aria-label', '효과음 음량');
+const volumeLabel = document.createElement('label');
+volumeLabel.className = 'wa-audio-volume';
+const percent = document.createElement('output');
+percent.textContent = slider.value + '%';
+volumeLabel.append('음량', slider, percent);
+slider.oninput = () => {
+  volume = Number(slider.value) / 100;
+  percent.textContent = slider.value + '%';
+  try { localStorage.setItem('wa-volume', slider.value); } catch {}
+  stop();
+};
+settings.append(legend, btn, volumeLabel);
+window.waEffectsSettings = settings;
+function stop(){epoch++;activeClip?.pause();voices.forEach(o=>{try{o.stop()}catch(e){}});voices=[]}function play(type){window.waCatReact?.(type);if(!enabled||volume===0)return;const clip = clips[type.startsWith('combo') ? 'right' : type];
 if (clip) {
   if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) return;
   stop();

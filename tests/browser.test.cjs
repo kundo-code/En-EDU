@@ -99,7 +99,7 @@ test('cat reactions animate and background music plays independently of effects'
       assert.equal(running, true, reaction);
       await page.getByText(caption, {exact: true}).waitFor();
     }
-    await page.getByText('🎵 배경 음악 설정', {exact: true}).click();
+    await page.getByText('🎵 배경 음악 · 효과음 설정', {exact: true}).click();
     await page.getByLabel('배경 음악 켜기').check();
     await page.waitForFunction(() => window.testBackgroundMusic.currentTime > 0, undefined, {timeout: 8000});
     const settings = await page.evaluate(() => ({
@@ -108,6 +108,8 @@ test('cat reactions animate and background music plays independently of effects'
       paused: window.testBackgroundMusic.paused
     }));
     assert.deepEqual(settings, {audio: '/cozy.mp3', volume: 0.1, paused: false});
+    assert.equal(await page.locator('#wa-audio-settings').getByLabel('효과음 음량').count(), 1);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#wa-effects-settings input')).position), 'static');
     await page.getByRole('button', {name: '🔊 효과음 ON'}).click();
     await page.getByRole('button', {name: '🔇 효과음 OFF'}).waitFor();
     assert.equal(await page.evaluate(() => window.testBackgroundMusic.paused), false);
@@ -152,8 +154,11 @@ test('tap, wrong answer and correct answer play their assigned MP3 files', async
       });
     });
     await page.goto('http://127.0.0.1:8000/adventure.html');
+    await page.getByText('🎵 배경 음악 · 효과음 설정', {exact:true}).click();
     const heard = filename => page.waitForFunction(name =>
       window.playedEffects.some(path => path.endsWith(name)), filename);
+    assert.equal(await page.locator('#wa-audio-settings').getByLabel('효과음 음량').count(), 1);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#wa-effects-settings input')).position), 'static');
     await page.getByRole('button', {name: '🔊 효과음 ON'}).click();
     await page.getByRole('button', {name: '🔇 효과음 OFF'}).click();
     await heard('alexzavesa-water-drop-tap-4-463593.mp3');
@@ -179,7 +184,7 @@ test('music defaults to 10%, pauses throughout games and speech, restores home s
  });
  await page.goto('http://127.0.0.1:8000/school.html');
  assert.equal(await page.getByLabel('배경 음악 켜기').isChecked(),true);
- await page.getByText('🎵 배경 음악 설정',{exact:true}).click();
+ await page.getByText('🎵 배경 음악 · 효과음 설정',{exact:true}).click();
  await page.waitForFunction(()=>window.testMusic.currentTime>0);
  assert.equal(await page.evaluate(()=>window.testMusic.volume),0.1);
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
@@ -212,7 +217,14 @@ test('music defaults to 10%, pauses throughout games and speech, restores home s
 
 test('adventure is the default tab and home hero links directly back to the map', async()=>{
  const browser=await chromium.launch();try {
- const page=await browser.newPage();await page.goto('http://127.0.0.1:8000/');
+ const page=await browser.newPage({viewport:{width:390,height:844}});await page.goto('http://127.0.0.1:8000/');
+ const map = await page.locator('[data-page="map"] section').first().boundingBox();
+ const profile = await page.locator('#wa-growth').boundingBox();
+ const cat = await page.locator('#wa-growth .cat-portrait').boundingBox();
+ const info = await page.locator('#wa-growth .wa-info').boundingBox();
+ assert.ok(Math.abs(map.width-profile.width)<=1);
+ assert.ok(cat.width>76 && cat.x+cat.width<=info.x);
+ assert.equal(await page.locator('#wa-growth .wa-info .wa-track').count(),1);
  assert.equal(await page.locator('[data-page="map"]').isVisible(),true);
  assert.equal(await page.getByRole('button',{name:'🗺️ 모험',exact:true}).getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'🏠 홈',exact:true}).click();
