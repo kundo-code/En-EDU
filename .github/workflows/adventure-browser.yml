@@ -1,7 +1,7 @@
 name: Adventure browser regression
 on:
   push:
-    branches: [v2.2-development, v2.2-family-shop, v2.3-academy-test, v2.4-gem-missions, v2.4-map-game-silence, v2.5-practice, v2.5-practice-audio]
+    branches: [v2.2-development, v2.2-family-shop, v2.3-academy-test, v2.4-gem-missions, v2.4-map-game-silence, v2.5-practice, v2.5-practice-audio, v2.6-academy-library]
 permissions:
   contents: read
 jobs:
@@ -13,14 +13,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/adventure.test.cjs tests/academy.test.cjs
+      - run: node --test tests/adventure.test.cjs tests/academy.test.cjs tests/catalog-import.test.cjs
       - run: npm install --prefix /tmp/wa-browser --no-save playwright@1.52.0
       - run: /tmp/wa-browser/node_modules/.bin/playwright install --with-deps chromium
       - run: python3 prepare_ocr.py
       - run: |
           python3 -m http.server 8000 --bind 127.0.0.1 &
           curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:8000/ -o /dev/null
-          NODE_PATH=/tmp/wa-browser/node_modules node --test tests/browser.test.cjs tests/academy-browser.test.cjs
+          NODE_PATH=/tmp/wa-browser/node_modules node --test tests/browser.test.cjs tests/academy-browser.test.cjs tests/academy-v26-browser.test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

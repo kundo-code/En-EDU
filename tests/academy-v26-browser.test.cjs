@@ -1,0 +1,49 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {chromium}=require('playwright');
+const root=process.env.WA_TEST_URL||'http://127.0.0.1:8000';
+test('grouped map, original spellings, blank exam submission and custom upload mapping',async()=>{
+ const browser=await chromium.launch();try{
+ const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(root+'/school.html');
+ assert.equal(await page.locator('#app > section').first().getAttribute('class'),'panel academy-map');
+ await page.locator('.academy-map details').filter({has:page.locator('summary',{hasText:'Junior'})}).getByRole('button',{name:'UNIT 3 · 10단어',exact:true}).click();
+ assert.equal(await page.locator('.unit-word-table tr').count(),10);assert.match(await page.locator('.unit-word-table').innerText(),/to call/);assert.match(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
+ await page.getByRole('button',{name:'← 학원마을 지도',exact:true}).click();
+ await page.getByLabel('교재 선택',{exact:true}).selectOption('Basic 3');
+ await page.getByRole('radio',{name:'📝 학원 시험 테스트'}).check();await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
+ const count=await page.locator('.test-paper input').count();assert.ok(count>0);
+ await page.getByRole('button',{name:'모두 제출하고 채점하기'}).click();
+ await page.getByRole('heading',{name:'테스트 결과',exact:true}).waitFor();
+ assert.equal(await page.locator('.test-review.wrong').count(),count);assert.match(await page.locator('#app').innerText(),/미응답/);
+ await page.getByRole('button',{name:'틀린 문제 다시 연습'}).click();assert.equal(await page.locator('.test-paper input').count(),count);
+ await page.goto(root+'/library.html');await page.getByLabel('교재 / 학원').fill('Juniar 2');await page.getByLabel('UNIT',{exact:true}).fill('4');await page.locator('#entry').fill('to explore : 탐험하다');await page.getByRole('button',{name:'검수 완료 · 저장'}).click();
+ await page.goto(root+'/school.html');await page.getByLabel('교재 선택',{exact:true}).selectOption('Junior 2');
+ await page.locator('.academy-map details').filter({has:page.locator('summary',{hasText:'Junior'})}).getByRole('button',{name:'UNIT 4 · 1단어',exact:true}).click();
+ assert.match(await page.locator('.unit-word-table').innerText(),/to explore/);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+test('speaking success, permission denial and unsupported-browser fallback',async()=>{
+ const browser=await chromium.launch();try{
+ const page=await browser.newPage();await page.addInitScript(()=>{window.SpeechRecognition=class{start(){window.testRecognition=this;}abort(){window.testStopped=true;}};});
+ await page.goto(root+'/school.html');
+ await page.evaluate(()=>{pool=W;begin([{...W[0],practiceMode:'speak'}]);});await page.getByRole('button',{name:'🎤 말하기 시작'}).click();
+ await page.evaluate(()=>window.testRecognition.onerror({error:'not-allowed'}));assert.match(await page.locator('#practice-game').innerText(),/마이크 권한/);
+ await page.getByRole('button',{name:'🎤 말하기 시작'}).click();await page.evaluate(()=>window.testRecognition.onresult({results:[[{transcript:'a poster'}]]}));
+ assert.match(await page.locator('#practice-game').innerText(),/잘 말했어요/);assert.equal(await page.evaluate(()=>state.stats[0].right),1);
+ await page.evaluate(()=>{delete window.SpeechRecognition;window.webkitSpeechRecognition=undefined;pool=W;begin([{...W[1],practiceMode:'speak'}]);});
+ assert.equal(await page.getByRole('button',{name:'🎤 말하기 시작'}).isDisabled(),true);assert.match(await page.locator('#practice-game').innerText(),/지원하지/);
+ }finally{await browser.close();}
+});
+test('OCR preview imports multiple UNITs atomically and retains unknown lines for review',async()=>{
+ const browser=await chromium.launch();try{
+ const page=await browser.newPage();await page.goto(root+'/library.html');
+ await page.evaluate(()=>{
+  window.Tesseract={createWorker:async()=>({setParameters:async()=>{},terminate:async()=>{},recognize:async()=>({data:{text:'Basic 3\nUNIT 1\nto giggle : 피식 웃다\nUNIT 2\na land : 나라'}})})};
+ });
+ const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=400;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,400,400);return c.toDataURL('image/png').split(',')[1];}),'base64');
+ await page.locator('#photo').setInputFiles({name:'vocab.png',mimeType:'image/png',buffer:png});await page.waitForFunction(()=>!document.getElementById('save').disabled);assert.match(await page.locator('#status').innerText(),/인식 후보/);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-custom-v15')||'{"words":[]}').words.length),0);
+ await page.locator('#entry').fill('BOOK: Basic 3\nUNIT 1\nto giggle : 피식 웃다\nUNIT 2\na land : 나라');await page.getByRole('button',{name:'검수 완료 · 저장'}).click();
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-custom-v15')).words.map(w=>w.u)),['1','2']);
+ }finally{await browser.close();}
+});
