@@ -1,7 +1,7 @@
 (() => {
   const game = window.WAAdventure, exam = window.WAAcademy;
   const app = document.getElementById('app');
-  let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write','match','sentence'], questionCount = '20', busy = false;
+  let from = 1, to = 2, selectedMode = 'practice', selectedGames = ['meaning','listen','blank','write','match','sentence','speak'], questionCount = '20', busy = false;
   let selectedBook = new URLSearchParams(location.search).get('book') || 'Junior 1';
   function books() {
     const list = window.WAAcademyBooks.map(b=>({...b,words:[...b.words],units:[...b.units]}));
@@ -93,19 +93,20 @@
     const units = [...new Set(W.map(w=>w.u))].sort((a,b)=>a-b).map(n=>[n,'UNIT '+n]);
     const low = options(range,'② 시작 UNIT','unit-from',units,from);
     const high = options(range,'끝 UNIT','unit-to',units,to);
-    const countControl=options(section,'③ 연습 문제 수','question-count',[[5,'5문제'],[10,'10문제'],[15,'15문제'],[20,'20문제'],[30,'30문제'],['all','선택 범위 전체']],questionCount);
+    const countControl=options(section,'③ 문제 수','question-count',[[5,'5문제'],[10,'10문제'],[15,'15문제'],[20,'20문제'],[30,'30문제'],['all','선택 범위 전체']],questionCount);
     const summary = el('p','',section); summary.id = 'range-summary';summary.setAttribute('aria-live','polite');
     const refresh = () => {
       from = Number(low.value); to = Number(high.value);
-      games.hidden=selectedMode==='test'; countControl.parentElement.hidden=selectedMode==='test';
+      games.hidden=selectedMode==='test';
       try {
         const scoped=exam.pool(W,from,to);
         const count = scoped.length;
-        for(const opt of countControl.options)opt.disabled=opt.value!=='all'&&Number(opt.value)>count;
+        const limit=selectedMode==='test'?exam.capacity(W,from,to):count;
+        for(const opt of countControl.options)opt.disabled=opt.value!=='all'&&Number(opt.value)>limit;
         if(countControl.selectedOptions[0]?.disabled)countControl.value='all';
         questionCount=countControl.value;
-        const qs = exam.questions(W,from,to);
-        summary.textContent = selectedMode === 'test' ? `철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : !selectedGames.length ? '게임 방식을 하나 이상 선택해 주세요.' : `${selectedGames.length}가지 방식 섞어서 · ${count}개 단어 중 ${questionCount==='all'?count:questionCount}문제 · 정답마다 보석 10개`;
+        const qs = selectedMode==='test' && count ? exam.questions(W,from,to,questionCount) : [];
+        summary.textContent = selectedMode === 'test' ? `${qs.length}문제 · 철자 ${qs.filter(q=>q.type==='spell').length} · 품사 ${qs.filter(q=>q.type==='pos').length} · 문장 ${qs.filter(q=>q.type==='sentence').length}문제 / ${count}개 단어 범위` : !selectedGames.length ? '게임 방식을 하나 이상 선택해 주세요.' : `${selectedGames.length}가지 방식 섞어서 · ${count}개 단어 중 ${questionCount==='all'?count:questionCount}문제 · 정답마다 보석 10개`;
       if(selectedMode==='practice' && selectedGames.includes('sentence')) {
           const available=scoped.filter(w=>window.WAPracticeSentence(w)).length;
           if(selectedGames.length===1)summary.textContent=`문장 듣기 ${questionCount==='all'?available:Math.min(Number(questionCount),available)}문제 · 선택 UNIT에서 이용 가능한 예문 ${available}개 · 정답마다 보석 10개`;
@@ -115,11 +116,11 @@
     };
     [low,high,countControl].forEach(n=>n.onchange=refresh); refresh();
     button('선택한 범위로 시작',async()=>{
-      if (selectedMode === 'test') {await exam.start(W,from,to); renderPaper();}
+      if (selectedMode === 'test') {await exam.start(W,from,to,null,questionCount); renderPaper();}
       else {pool=exam.pool(W,from,to); startPractice(pool);}
     },section).className='primary';
     el('p','빈칸이 있어도 제출할 수 있어요. 미응답은 오답으로 정리돼요. 철자는 대소문자·관사 a/an·동사 앞 to를 허용해요. 품사는 n./v./adj. 또는 명사/동사/형용사로 써도 돼요.',section).className='muted';
-    el('p','시험 정답당 보석 20개 · 같은 날 같은 문항은 한 번만 지급 · 오답 재도전은 보상 없는 연습',section).className='muted';
+    el('p','100점 보너스 +200 XP · 시험 정답당 보석 20개 · 같은 날 같은 문항은 한 번만 지급 · 오답 재도전은 보상 없는 연습',section).className='muted';
     const wallet=game.read().testEconomy;
     if(wallet.draft) {
       el('p',`작성 중: UNIT ${wallet.draft.from}–${wallet.draft.to}`,section);
@@ -203,6 +204,7 @@
   function renderResult(result){
     heading('테스트 결과');
     el('p',`${result.score} / ${result.questions.length} 정답 · ${Math.round(result.score/result.questions.length*100)}점`).className='stat';
+    if(result.bonusXP){el('p',`🏆 100점 보너스 +${result.bonusXP} XP`).className='stat';window.waGrowthRefresh?.();}
     el('p',`이번에 받은 보석 ${result.gems}개 · 잔액 ${game.gems()}개`);
     el('p','같은 날 이미 보상받은 문항과 오답 연습은 보석이 추가되지 않아요.').className='muted';
     const wrong=result.results.filter(q=>!q.correct);

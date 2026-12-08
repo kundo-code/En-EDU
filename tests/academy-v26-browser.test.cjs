@@ -47,3 +47,21 @@ test('OCR preview imports multiple UNITs atomically and retains unknown lines fo
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-custom-v15')).words.map(w=>w.u)),['1','2']);
  }finally{await browser.close();}
 });
+
+test('home reward shop spans the hero width above the mission chest and lists the book at 800 points',async()=>{
+ const browser=await chromium.launch();
+ try {
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto(root+'/index.html#home');
+  const shop=page.getByRole('link',{name:/가족 보상 상점/});
+  const card=await shop.boundingBox();
+  const chest=await page.locator('#wa-growth').boundingBox();
+  const hero=await page.locator('.hero').boundingBox();
+  assert.ok(card && chest && hero && card.y+card.height<=chest.y);
+  assert.ok(Math.abs(card.width-hero.width)<=1);
+  await shop.click();
+  const book=page.getByText('갖고 싶은 책 한 권',{exact:true});
+  await book.waitFor();
+  assert.equal(await page.evaluate(()=>window.WAAdventure.read().rewards.find(item=>item.id==='family-v1-book').cost*10),800);
+ } finally {await browser.close();}
+});
