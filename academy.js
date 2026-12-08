@@ -187,7 +187,6 @@
       },controls);
       toggle.setAttribute('aria-pressed','false');
     }
-    app.append(table);
     const observer=new MutationObserver(()=>{
       if(!table.isConnected){window.waStopSpeaking();observer.disconnect();}
     });
