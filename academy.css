@@ -10,3 +10,9 @@
 .academy-review-actions button{padding-inline:clamp(6px,2vw,12px)}
 .academy-exchange{display:flex;align-items:center;justify-content:center;padding:8px 10px;border:2px solid #c8dfcd;border-radius:16px;background:#fff;color:#22513a;font-weight:750;text-decoration:none;overflow-wrap:anywhere}
 .academy-exchange:focus-visible{outline:3px solid #287849;outline-offset:2px}
+
+.unit-word-controls,.unit-word-actions{display:flex;gap:6px;align-items:center}
+.unit-word-controls{flex-wrap:wrap;margin:12px 0}
+.unit-word-actions button{padding:6px;white-space:nowrap;font-size:.83rem}
+.unit-word-table td:last-child{width:1%}
+.unit-word-table small{display:block;max-width:145px;white-space:normal}
