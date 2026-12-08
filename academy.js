@@ -15,7 +15,7 @@
       if(unit<1||unit>200)continue;
       book.units[unit-1] ||= String(w.u).match(/\d+/)?'나만의 UNIT '+unit:String(w.u);
       const key=String(w.w).toLowerCase().replace(/^(a|an|to) /,'');
-      if(!book.words.some(x=>x.u===unit&&x.w.toLowerCase().replace(/^(a|an|to) /,'')===key))book.words.push({...w,u:unit,display:w.w,h:w.w.match(/[a-z]/i)?.[0]||'',book:name});
+      if(!book.words.some(x=>x.u===unit&&x.w.toLowerCase().replace(/^(a|an|to) /,'')===key))book.words.push({...w,p:'📘',u:unit,display:w.w,h:w.w.match(/[a-z]/i)?.[0]||'',book:name});
     }
     return list;
   }

@@ -8,7 +8,7 @@
       const embeddedBook=line.match(/(?:Basic|Juni[oa]r)\s*\d+/i);
       if(embeddedBook&&!/[가-힣]/.test(line)&&/Pine English|Vocab List/i.test(line)){book=canonicalBook(embeddedBook[0]);continue;}
       const b=line.match(/^(?:BOOK\s*:\s*)?((?:Basic|Juni[oa]r)\s*\d+)$/i)||line.match(/^BOOK\s*:\s*(.+)$/i);
-      if(b){book=canonicalBook(b[1]);continue;}
+      if(b){const next=canonicalBook(b[1]);if(book&&book!==next)unit='';book=next;continue;}
       const u=line.match(/^\[?UNIT\s*(\d+)\b/i);if(u){unit=u[1];continue;}
       if(/^(Pine English School|Read.*Vocab List|Bricks Reading.*|Page\s*\d+)$/i.test(line))continue;
       const m=line.match(/^(.*?)\s*(?:[:：|\t]+|\s+(?=[(~～가-힣]))\s*(.*[가-힣].*)$/);
@@ -51,7 +51,8 @@
   async function recognize(files){
     if(busy||!files.length)return;busy=true;pending=true;
     const previous=$('entry').value;
-    $('save').disabled=true;$('photo').disabled=true;$('camera').disabled=true;
+    oldCancel();$('entry').value=previous;
+    $('save').disabled=true;$('cancel').disabled=true;$('photo').disabled=true;$('camera').disabled=true;
     try{
       status('사진 인식 준비 중…');
       if(!window.Tesseract)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='ocr/tesseract.min.js';s.onload=resolve;s.onerror=()=>reject(Error('OCR 파일이 준비되지 않았어요. 인터넷 연결 또는 서버 OCR 파일을 확인해 주세요.'));document.head.append(s);});
@@ -82,7 +83,7 @@
       const parsed=parse($('entry').value,$('book').value,$('unit').value);
       status('인식 완료 · 인식 후보 '+parsed.rows.length+'개 · 확인 필요 '+parsed.warnings.length+'줄. BOOK: 교재명 / UNIT 번호와 단어를 검수하세요. 확인 후 검수 완료·저장을 눌러 주세요.');
     }catch(e){status('OCR 실패: '+e.message+' 기존 입력은 유지했어요.');}
-    finally{try{await worker?.terminate();}finally{worker=null;busy=false;$('save').disabled=false;$('photo').disabled=false;$('camera').disabled=false;}}
+    finally{try{await worker?.terminate();}finally{worker=null;busy=false;$('save').disabled=false;$('cancel').disabled=false;$('photo').disabled=false;$('camera').disabled=false;}}
   }
   $('photo').multiple=true;$('photo').onchange=e=>recognize([...e.target.files]);$('camera').onchange=e=>recognize([...e.target.files]);
   const map=document.createElement('a');map.href='school.html';map.textContent='🗺️ 등록한 단어를 학원마을 지도에서 보기';$('list').before(map);
