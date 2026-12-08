@@ -121,19 +121,27 @@
     },section).className='primary';
     el('p','빈칸이 있어도 제출할 수 있어요. 미응답은 오답으로 정리돼요. 철자는 대소문자·관사 a/an·동사 앞 to를 허용해요. 품사는 n./v./adj. 또는 명사/동사/형용사로 써도 돼요.',section).className='muted';
     el('p','100점 보너스 +200 XP · 시험 정답당 보석 20개 · 같은 날 같은 문항은 한 번만 지급 · 오답 재도전은 보상 없는 연습',section).className='muted';
+    const shortcuts = el('section','');
+    shortcuts.className = 'panel academy-shortcuts';
+    shortcuts.setAttribute('aria-label','시험 및 복습 바로가기');
     const wallet=game.read().testEconomy;
     if(wallet.draft) {
-      el('p',`작성 중: UNIT ${wallet.draft.from}–${wallet.draft.to}`,section);
-      button('작성 중인 테스트 이어하기',renderPaper,section);
-      button('작성 중인 테스트 종료',async()=>{if(!confirm('작성 중인 답안을 종료할까요?'))return;await game.update(s=>{s.testEconomy.draft=null;});home();},section);
+      el('p',`작성 중: UNIT ${wallet.draft.from}–${wallet.draft.to}`,shortcuts);
+      button('작성 중인 테스트 이어하기',renderPaper,shortcuts);
+      button('작성 중인 테스트 종료',async()=>{if(!confirm('작성 중인 답안을 종료할까요?'))return;await game.update(s=>{s.testEconomy.draft=null;});home();},shortcuts);
     }
-    button('테스트 기록',renderHistory,section);
-    button('연습 학습 기록',()=>report(),section);
+    button('테스트 기록',renderHistory,shortcuts);
+    button('연습 학습 기록',()=>report(),shortcuts);
     button('선택 범위 단어 카드',()=>{
       const words=exam.pool(W,from,to); heading(`UNIT ${from}–${to} 단어 카드`);
       for(const w of words){const row=el('article','');row.className='panel';el('strong',(w.display||w.w)+' · '+w.k,row);button('🔊 '+w.w+' 듣기',()=>speak(w.display||w.w),row);}
-    },section);
-    button('연습 오답 복습',()=>{const items=weak().filter(w=>w.u>=from&&w.u<=to);if(!items.length)throw Error('선택 범위에 복습할 오답이 없어요.');pool=exam.pool(W,from,to);startPractice(items);},section);
+    },shortcuts);
+    const reviewActions = el('div','',shortcuts);
+    reviewActions.className = 'academy-review-actions';
+    button('연습 오답 복습',()=>{const items=weak().filter(w=>w.u>=from&&w.u<=to);if(!items.length)throw Error('선택 범위에 복습할 오답이 없어요.');pool=exam.pool(W,from,to);startPractice(items);},reviewActions);
+    const exchange = el('a','💎 보석 '+game.gems()+'개 · 가족 상점에서 포인트로 전환',reviewActions);
+    exchange.href = 'adventure.html?view=shop';
+    exchange.className = 'academy-exchange';
     const map=el('section','');map.className='panel academy-map';el('h2','🗺️ 교재별 모험 지도',map);
     for(const family of ['Basic','Junior','나만의 단어']){
       const group=books().filter(b=>b.family===family);if(!group.length)continue;
@@ -143,7 +151,7 @@
       }
     }
     app.prepend(map);
-    el('a','💎 보석 '+game.gems()+'개 · 가족 상점에서 포인트로 전환',section).href='adventure.html?view=shop';
+    app.prepend(shortcuts);
   };
   function startPractice(words) {
     if(!selectedGames.length)throw Error('게임 방식을 하나 이상 선택해 주세요.');

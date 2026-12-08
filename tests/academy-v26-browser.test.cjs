@@ -4,7 +4,10 @@ test('grouped map, original spellings, blank exam submission and custom upload m
  const browser=await chromium.launch();try{
  const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(root+'/school.html');
- assert.equal(await page.locator('#app > section').first().getAttribute('class'),'panel academy-map');
+ assert.equal(await page.locator('#app > section').first().getAttribute('class'),'panel academy-shortcuts');
+ const review=await page.getByRole('button',{name:'연습 오답 복습',exact:true}).boundingBox();
+ const exchange=await page.getByRole('link',{name:/가족 상점에서 포인트로 전환/}).boundingBox();
+ assert.ok(review && exchange && review.x+review.width<=exchange.x && Math.abs(review.y-exchange.y)<2);
  await page.locator('.academy-map details').filter({has:page.locator('summary',{hasText:'Junior'})}).getByRole('button',{name:'UNIT 3 · 10단어',exact:true}).click();
  assert.equal(await page.locator('.unit-word-table tr').count(),10);assert.match(await page.locator('.unit-word-table').innerText(),/to call/);assert.match(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
  await page.getByRole('button',{name:'← 학원마을 지도',exact:true}).click();
@@ -48,7 +51,7 @@ test('OCR preview imports multiple UNITs atomically and retains unknown lines fo
  }finally{await browser.close();}
 });
 
-test('home reward shop spans the hero width above the mission chest and lists the book at 800 points',async()=>{
+test('home reward shop sits inside the profile under the mission chest and lists the book at 800 points',async()=>{
  const browser=await chromium.launch();
  try {
   const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -56,9 +59,9 @@ test('home reward shop spans the hero width above the mission chest and lists th
   const shop=page.getByRole('link',{name:/가족 보상 상점/});
   const card=await shop.boundingBox();
   const chest=await page.locator('#wa-growth').boundingBox();
-  const hero=await page.locator('.hero').boundingBox();
-  assert.ok(card && chest && hero && card.y+card.height<=chest.y);
-  assert.ok(Math.abs(card.width-hero.width)<=1);
+  const mission=await page.locator('#wa-growth summary').boundingBox();
+  assert.ok(card && chest && mission && card.y>=mission.y+mission.height && card.y+card.height<=chest.y+chest.height);
+  assert.equal(await page.locator('#wa-growth .wa-info').getByRole('link',{name:/가족 보상 상점/}).count(),1);
   await shop.click();
   const book=page.getByText('갖고 싶은 책 한 권',{exact:true});
   await book.waitFor();
