@@ -47,10 +47,30 @@ test('speaking success, permission denial and unsupported-browser fallback',asyn
  const browser=await chromium.launch();try{
  const page=await browser.newPage();await page.addInitScript(()=>{window.SpeechRecognition=class{start(){window.testRecognition=this;}abort(){window.testStopped=true;}};});
  await page.goto(root+'/school.html');
+ await page.evaluate(()=>{
+  pool=W;
+  begin(['a poster','to draw','to find','a nest','to welcome'].map(display=>({...W.find(word=>word.display===display),practiceMode:'write'})));
+ });
+ for(const [index,word] of ['a poster','to draw','to find','a nest','to welcome'].entries()){
+  await page.locator('#typed').fill(word);
+  await page.locator('#submit').click();
+  assert.match(await page.locator('#feedback').innerText(),/정답/);
+  await page.getByRole('button',{name:index===4?'결과 보기':'다음 문제',exact:true}).click();
+ }
+ assert.match(await page.locator('#app').innerText(),/5 \/ 5/);
+ await page.evaluate(()=>{pool=W;begin([{...W[0],practiceMode:'speak'}]);});
+ await page.getByRole('button',{name:'🎤 말하기 시작'}).click();
+ await page.evaluate(()=>{
+  const result=[{transcript:'a toaster'}];result.isFinal=true;
+  window.testRecognition.onresult({results:[result]});
+ });
+ assert.equal(await page.getByRole('button',{name:'🎤 말하기 시작'}).isEnabled(),true);
+ await page.getByRole('button',{name:'건너뛰기 · 채점 없이 다음'}).click();
+ assert.match(await page.locator('#app').innerText(),/0 \/ 1/);
  await page.evaluate(()=>{pool=W;begin([{...W[0],practiceMode:'speak'}]);});await page.getByRole('button',{name:'🎤 말하기 시작'}).click();
  await page.evaluate(()=>window.testRecognition.onerror({error:'not-allowed'}));assert.match(await page.locator('#practice-game').innerText(),/마이크 권한/);
  await page.getByRole('button',{name:'🎤 말하기 시작'}).click();await page.evaluate(()=>window.testRecognition.onresult({results:[[{transcript:'a poster'}]]}));
- assert.match(await page.locator('#practice-game').innerText(),/잘 말했어요/);assert.equal(await page.evaluate(()=>state.stats[0].right),1);
+ assert.match(await page.locator('#practice-game').innerText(),/잘 말했어요/);assert.equal(await page.evaluate(()=>state.stats[0].right),2);
  await page.evaluate(()=>{delete window.SpeechRecognition;window.webkitSpeechRecognition=undefined;pool=W;begin([{...W[1],practiceMode:'speak'}]);});
  assert.equal(await page.getByRole('button',{name:'🎤 말하기 시작'}).isDisabled(),true);assert.match(await page.locator('#practice-game').innerText(),/지원하지/);
  }finally{await browser.close();}

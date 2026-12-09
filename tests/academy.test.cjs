@@ -11,7 +11,7 @@ function setup(initial={}) {
   const store=new Map(Object.entries(initial));const window={};let queue=Promise.resolve();
   const context=vm.createContext({window,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
     crypto:webcrypto,TextEncoder,navigator:{locks:{request:(_,fn)=>{const p=queue.then(fn);queue=p.catch(()=>{});return p;}}}});
-  for(const file of ['v2-engine.js','adventure-state.js','academy-data.js','academy-state.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);
+  for(const file of ['v2-engine.js','adventure-state.js','academy-data.js','academy-catalog.js','academy-state.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);
   return {game:window.WAAdventure,exam:window.WAAcademy,store,window};
 }
 test('all UNIT ranges stay within scope; supplied sheet has 8 spelling, 2 POS and 5 sentences',()=>{
@@ -89,4 +89,16 @@ test('configured 20-question exams award 200 XP for a perfect score only once pe
   assert.equal(game.read().testEconomy.bonusXP,200);
   const retry=await exam.start(words,1,2,draft.questions);
   assert.equal((await exam.submit(retry.id,answers)).bonusXP,0);
+});
+
+test('every built-in UNIT accepts textbook spelling and the stored short form',()=>{
+  const {exam,window}=setup();
+  for(const book of window.WAAcademyBooks){
+    for(const word of book.words){
+      assert.ok(exam.correctSpelling(word,word.display),book.name+' UNIT '+word.u+' '+word.display);
+      assert.ok(exam.correctSpelling(word,word.w));
+      assert.ok(exam.correct({type:'spell',answer:word.w,display:word.display},'  '+word.display.toUpperCase()+'  '));
+      assert.equal(exam.correctSpelling(word,word.display+'z'),false);
+    }
+  }
 });

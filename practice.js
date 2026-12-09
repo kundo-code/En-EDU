@@ -103,49 +103,83 @@
     showCombo();
   };
 
-  let recognition=null, activeMic=null;
-  function stopRecognition(){if(recognition){const active=recognition;recognition=null;if(activeMic)activeMic.disabled=false;activeMic=null;active.onaudiostart=active.onspeechstart=active.onresult=active.onerror=active.onend=null;active.abort();}}
-  window.addEventListener('pagehide',stopRecognition);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRecognition();});
-  function recognizeWord(word,mic,status,box,onMatch) {
-    const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!Recognition){status.textContent='이 브라우저는 음성 인식을 지원하지 않아요.';return;}
-    stopRecognition();
-      window.waStop?.();window.speechSynthesis?.cancel();
-      const r = new Recognition();
-      recognition = r;
-      activeMic = mic;
-      r.lang = 'en-US';
-      r.interimResults = true;
-      r.maxAlternatives = 5;
-      mic.disabled = true;
-      status.textContent = '마이크 준비 중…';
-      r.onaudiostart = () => { status.textContent = '지금 말해 주세요.'; };
-      r.onspeechstart = () => { status.textContent = '목소리를 듣고 있어요…'; };
-      const normalize = text => text.normalize('NFKC').toLowerCase()
-        .replace(/[^a-z0-9'’ ]/g, ' ').replace(/[’]/g, "'")
-        .trim().replace(/\s+/g, ' ').replace(/^(a|an|the|to) /, '');
-      const targets = new Set([normalize(word.w), normalize(word.display || word.w)]);
-      let transcript = '';
-      r.onresult = event => {
-        if (recognition !== r || !box.isConnected) return;
-        const result = event.results[event.resultIndex ?? 0];
-        const alternatives = Array.from(result);
-        transcript = alternatives[0]?.transcript || '';
-        const matched = alternatives.some(({transcript, confidence}) =>
-          targets.has(normalize(transcript)) && (result.isFinal !== false || confidence >= 0.75));
-        if (matched) { stopRecognition(); onMatch(); return; }
-        if (result.isFinal) status.textContent = '들린 말: ' + transcript + ' · 다시 말해 보세요.';
-      };
-      r.onerror=e=>{status.textContent=({'not-allowed':'마이크 권한을 허용해 주세요.','no-speech':'목소리를 듣지 못했어요. 다시 말해 주세요.',network:'네트워크를 확인해 주세요.','audio-capture':'마이크를 찾지 못했어요.'}[e.error]||'음성 인식을 시작하지 못했어요. 다시 시도해 주세요.');recognition=null;activeMic=null;mic.disabled=false;};
-      r.onend = () => {
-        if (recognition !== r) return;
-        recognition = null;
-        activeMic = null;
-        mic.disabled = false;
-        status.textContent = transcript ? '들린 말: ' + transcript + ' · 다시 말해 보세요.' : '목소리를 듣지 못했어요. 다시 말해 주세요.';
-      };
-      try{r.start();}catch(e){recognition=null;activeMic=null;mic.disabled=false;status.textContent='마이크를 시작하지 못했어요. 다시 시도해 주세요.';}
+  let recognition = null;
+  let cleanupRecognition = null;
+  function stopRecognition(message) {
+    if (!recognition) return;
+    const active = recognition;
+    cleanupRecognition(message);
+    try { active.abort(); } catch {}
+  }
+  window.addEventListener('pagehide',()=>stopRecognition());
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) stopRecognition('말하기가 멈췄어요. 다시 눌러 주세요.');
+  });
+
+  function recognizeWord(word, mic, status, box, onMatch) {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      status.textContent = '이 브라우저는 음성 인식을 지원하지 않아요.';
+      return;
+    }
+    stopRecognition('말하기가 멈췄어요. 다시 눌러 주세요.');
+    window.waStop?.();
+    window.speechSynthesis?.cancel();
+    const r = new Recognition();
+    recognition = r;
+    r.lang = 'en-US';
+    r.interimResults = true;
+    r.maxAlternatives = 10;
+    mic.disabled = true;
+    status.textContent = '마이크 준비 중…';
+    let timeout;
+    cleanupRecognition = message => {
+      clearTimeout(timeout);
+      recognition = cleanupRecognition = null;
+      r.onaudiostart = r.onspeechstart = r.onresult = r.onerror = r.onend = null;
+      mic.disabled = false;
+      if (message) status.textContent = message;
+    };
+    const armTimeout = () => {
+      clearTimeout(timeout);
+      timeout = setTimeout(()=>stopRecognition('인식 응답이 늦어요. 다시 말하거나 건너뛰어 주세요.'), 9000);
+    };
+    r.onaudiostart = () => { status.textContent = '지금 말해 주세요.'; armTimeout(); };
+    r.onspeechstart = () => { status.textContent = '목소리를 듣고 있어요…'; armTimeout(); };
+    const normalize = text => text.normalize('NFKC').toLowerCase()
+      .replace(/[^a-z0-9'’ ]/g, ' ').replace(/’/g, "'")
+      .trim().replace(/\s+/g, ' ').replace(/^(a|an|the|to) /, '');
+    const targets = new Set([normalize(word.w), normalize(word.display || word.w)]);
+    function matches(text) {
+      const spoken = normalize(text);
+      return targets.has(spoken) || [...targets].some(target =>
+        target && normalize(spoken.slice(target.length + 1)) === target && spoken.startsWith(target + ' '));
+    }
+    let transcript = '';
+    r.onresult = event => {
+      if (recognition !== r || !box.isConnected) return;
+      const results = Array.from(event.results);
+      const current = results[event.resultIndex ?? 0];
+      if (!current?.length) return;
+      const alternatives = Array.from(current);
+      transcript = results.map(part=>part[0]?.transcript || '').join(' ').trim();
+      const matched = current.isFinal === false
+        ? alternatives.some(candidate=>candidate.confidence>=0.75 && matches(candidate.transcript))
+        : alternatives.some(candidate=>matches(candidate.transcript)) || matches(transcript);
+      if (matched) { stopRecognition(); onMatch(); }
+      else if (current.isFinal) stopRecognition('들린 말: ' + transcript + ' · 다시 말해 보세요.');
+    };
+    const errors = {
+      'not-allowed':'마이크 권한을 허용해 주세요.',
+      'no-speech':'목소리를 듣지 못했어요. 다시 말해 주세요.',
+      network:'네트워크를 확인해 주세요.',
+      'audio-capture':'마이크를 찾지 못했어요.'
+    };
+    r.onerror = event=>cleanupRecognition(errors[event.error] || '인식이 중단됐어요. 다시 시도해 주세요.');
+    r.onend = ()=>cleanupRecognition(transcript ? '들린 말: '+transcript+' · 다시 말해 보세요.' : '목소리를 듣지 못했어요. 다시 말해 주세요.');
+    armTimeout();
+    try { r.start(); }
+    catch { cleanupRecognition('마이크를 시작하지 못했어요. 다시 시도해 주세요.'); }
   }
   window.waUnitSpeaking = (word,mic,status,table) => {
     recognizeWord(word,mic,status,table,()=>{
@@ -160,19 +194,20 @@
     const status=node('p','마이크를 누른 뒤 영어 단어를 말해 주세요.',box);status.setAttribute('role','status');
     node('small','브라우저 음성 인식으로 단어를 확인해요. 정밀한 발음 점수는 아니며, 인터넷 연결과 마이크 권한이 필요할 수 있어요.',box);
     const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-    const finish=ok=>{if(done)return;done=true;stopRecognition();record(word,ok);mic.disabled=true;skip.disabled=true;status.textContent=ok?'잘 말했어요! +10 보석':'이 단어는 오답 복습에서 다시 만나요.';onward(1,box);};
+    const finish=ok=>{if(done)return;done=true;stopRecognition();record(word,ok);mic.disabled=true;skip.disabled=true;pass.disabled=true;status.textContent=ok?'잘 말했어요! +10 보석':'이 단어는 오답 복습에서 다시 만나요.';onward(1,box);};
     const mic=action('🎤 말하기 시작',()=>{
       if(!done) recognizeWord(word,mic,status,box,()=>finish(true));
     },box);
     if(!Recognition){mic.disabled=true;status.textContent='이 브라우저는 음성 인식을 지원하지 않아요. 발음을 듣고 따라 말하거나 다른 게임을 선택해 주세요.';}
     action('🔊 발음 듣기',()=>{stopRecognition();if(!done&&Recognition)mic.disabled=false;speak(word.display||word.w);},box);
     const skip=action('아직 어려워요 · 오답 복습에 넣기',()=>finish(false),box);
-    action('채점 없이 다음 문제', () => {
+    const pass=action('건너뛰기 · 채점 없이 다음', () => {
       if (done) return;
       done = true;
       stopRecognition();
       mic.disabled = true;
       skip.disabled = true;
+      pass.disabled = true;
       streak = 0;
       onward(1, box).click();
     }, box);

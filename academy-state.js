@@ -1,6 +1,10 @@
 (() => {
   const game = window.WAAdventure;
   const norm = value => String(value).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+  function correctSpelling(word, value) {
+    const entered = norm(value);
+    return Boolean(entered) && [word.w, word.display].some(form => form && entered === norm(form));
+  }
   const shuffle = list => {
     const copy = [...list];
     for (let i = copy.length - 1; i > 0; i--) {
@@ -20,7 +24,7 @@
     const spelling = sheet ? ['excited','regular','Native American','already','necklace','Indian','piece','country'].map(name => selected.find(w => w.w === name)) : shuffle(selected).slice(0, 8);
     const parts = sheet ? ['class','draw'].map(name => enriched.find(w => w.w === name)) : shuffle(enriched.filter(w => w.pos)).slice(0, 2);
     const sentences = sheet ? ['fun','bring','poster','special','wooden'].map(name => enriched.find(w => w.w === name)) : shuffle(enriched.filter(w => w.sentence)).slice(0, 5);
-    const makeSpelling = w => ({key:'spell:'+w.id, type:'spell', prompt:w.k, answer:w.w, unit:w.u});
+    const makeSpelling = w => ({key:'spell:'+w.id, type:'spell', prompt:w.k, answer:w.w, display:w.display, unit:w.u});
     const base = [
       ...spelling.filter(Boolean).map(makeSpelling),
       ...parts.filter(Boolean).map(w => ({key: 'pos:' + w.id, type:'pos', prompt:(w.pos === 'verb' ? 'to ' : w.w === 'class' ? 'a ' : '') + w.w, answer:w.pos, unit:w.u})),
@@ -40,6 +44,7 @@
     return selected.length + questions(words, from, to).filter(q=>q.type!=='spell').length;
   }
   function correct(q, value) {
+    if (q.type === 'spell' && q.display) return correctSpelling({w:q.answer,display:q.display}, value);
     let answer = norm(value);
     if (q.type === 'pos') {
       const aliases = {n:'noun','n.':'noun','명사':'noun',v:'verb','v.':'verb','동사':'verb',adj:'adjective','adj.':'adjective','형용사':'adjective',adv:'adverb','adv.':'adverb','부사':'adverb'};
@@ -90,5 +95,5 @@
       return result;
     });
   }
-  window.WAAcademy = {pool, questions, capacity, correct, start, save, submit};
+  window.WAAcademy = {pool, questions, capacity, correctSpelling, correct, start, save, submit};
 })();
