@@ -66,7 +66,13 @@ test('speaking success, permission denial and unsupported-browser fallback',asyn
  });
  assert.equal(await page.getByRole('button',{name:'🎤 말하기 시작'}).isEnabled(),true);
  await page.getByRole('button',{name:'건너뛰기 · 채점 없이 다음'}).click();
- assert.match(await page.locator('#app').innerText(),/0 \/ 1/);
+ assert.match(await page.locator('#app').innerText(),/채점한 문제 없음 · 건너뜀 1/);
+ await page.evaluate(()=>begin(W.slice(0,2).map(w=>({...w,practiceMode:'speak'}))));
+ await page.getByRole('button',{name:'건너뛰기 · 채점 없이 다음'}).click();
+ await page.getByRole('button',{name:/아직 어려워요/}).click();
+ await page.getByRole('button',{name:'결과 보기',exact:true}).click();
+ assert.match(await page.locator('#app').innerText(),/0 \/ 1 정답 · 건너뜀 1/);
+
  await page.evaluate(()=>{pool=W;begin([{...W[0],practiceMode:'speak'}]);});await page.getByRole('button',{name:'🎤 말하기 시작'}).click();
  await page.evaluate(()=>window.testRecognition.onerror({error:'not-allowed'}));assert.match(await page.locator('#practice-game').innerText(),/마이크 권한/);
  await page.getByRole('button',{name:'🎤 말하기 시작'}).click();await page.evaluate(()=>window.testRecognition.onresult({results:[[{transcript:'a poster'}]]}));

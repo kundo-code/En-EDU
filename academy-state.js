@@ -3,7 +3,14 @@
   const norm = value => String(value).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
   function correctSpelling(word, value) {
     const entered = norm(value);
-    return Boolean(entered) && [word.w, word.display].some(form => form && entered === norm(form));
+    if (!entered) return false;
+    const forms = [word.w, word.display].filter(Boolean).map(norm);
+    // Imported items may store the entire textbook phrase in both fields.
+    if (forms.length === 2 && forms[0] === forms[1]) {
+      const match = /^(?:a|an|to) ([a-z][a-z'-]*)$/.exec(forms[0]);
+      if (match) forms.push(match[1]);
+    }
+    return forms.includes(entered);
   }
   const shuffle = list => {
     const copy = [...list];
