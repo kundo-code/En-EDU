@@ -32,3 +32,32 @@
 .unit-word-table :is(th,td):first-child{position:sticky;left:0;z-index:1}
 .unit-word-table td:first-child{background:white}
 @media(max-width:350px){#unit-scroll{--audio:141px;--pos:40px}.unit-word-actions button{padding-inline:3px}.unit-word-table th:first-child{width:calc(100cqw - var(--audio) - var(--pos) - 8px)}}
+
+.panel.range-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:14px 16px;margin:10px 0}
+.range-card div{overflow-wrap:anywhere}
+.range-card strong,.range-card span{display:block}
+.range-card strong{font-size:18px;line-height:1.25}
+.range-card span{color:#526c61;margin-top:4px}
+.range-card button{justify-self:end;padding:8px 12px;min-width:82px}
+.academy-map .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.academy-map .grid button{padding-inline:4px;font-size:clamp(12px,3.65vw,16px);min-height:50px}
+.record-summary{display:flex;align-items:center;gap:16px;background:linear-gradient(125deg,#143e36,#276752);border-radius:22px;padding:18px 14px;color:#fff}
+.record-summary strong{font-size:17px;color:#fff}
+.record-summary p{margin:6px 0;color:#fff}
+.record-summary small{color:#d7f2dd}
+.record-ring{--size:clamp(76px,22vw,105px);width:var(--size);height:var(--size);flex:none;display:grid;place-items:center;font-weight:800;font-size:20px;border-radius:50%;background:radial-gradient(closest-side,#193f36 79%,transparent 81%),conic-gradient(#f9da87 var(--pct),#ffffff30 0)}
+.record-caption{color:#4b6658;font-size:14px}
+.record-row,.record-chart{background:white;border:1px solid #d6e7da;border-radius:17px;padding:14px;margin-bottom:10px}
+.record-row>div:not(.record-track){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.record-row strong{overflow-wrap:anywhere}
+.record-row b{white-space:nowrap;color:#18644c}
+.record-row small,.record-chart small{color:#52675e;font-size:13px}
+.record-row button{flex:none;font-size:13px;min-height:44px;padding:5px 10px}
+.record-track{height:9px;background:#e3ebe6;border-radius:9px;margin:12px 0 8px;overflow:hidden}
+.record-track.attempted{background:#ffd9bf}
+.record-track i,.record-chart i{display:block;height:100%;background:#278869;border-radius:9px}
+.record-chart{display:flex;gap:4px;justify-content:space-evenly;text-align:center;padding:16px 6px}
+.record-chart>div{flex:1;min-width:0}
+.record-chart b,.record-chart small{font-size:clamp(11px,3.2vw,14px);white-space:nowrap}
+.record-chart>div>div{height:85px;max-width:30px;background:#edf4ef;border-radius:8px;margin:8px auto;display:flex;align-items:end}
+.record-chart i{width:100%;background:linear-gradient(#48b68a,#1f7157)}

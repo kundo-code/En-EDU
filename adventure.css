@@ -136,3 +136,8 @@ body.wa-study .wa-companion { background:linear-gradient(90deg,#fff1d8a8,#fff1d8
 #speech-report .compare .insight{padding:12px;background:#e7f3e4;color:#24563f;border-radius:12px;font-weight:700}
 #speech-report .compare details small{margin:0 0 10px}
 #speech-report .detail-env{margin-top:6px}
+
+.shop-wallet > button,.shop-wallet > a{display:flex;justify-content:center;align-items:center;width:100%;min-height:48px;box-sizing:border-box;border-radius:14px;text-decoration:none;padding:9px 6px;margin:0}
+.shop-wallet > a{margin-top:10px;background:white;border:1px solid #a8c6ad}
+.family-shop .shop-wallet > button{background:#246648;color:white}
+.family-shop .shop-wallet > button:disabled{opacity:1;background:#deebdd;color:#516e5c}
