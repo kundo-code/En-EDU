@@ -336,3 +336,64 @@ test('parent compares isolated Safari and PWA logs via V2.9 CSV, deduplicates an
   for(const page of [safari,pwa])assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-speech-v29')).length),3);
  }finally{await browser.close();}
 });
+
+test('mobile cards, wallet, single-line unit labels and visual histories',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const p=await browser.newPage({viewport:{width:390,height:844}});
+  p.setDefaultTimeout(4000);
+  const click=name=>p.getByRole('button',{name,exact:true}).click();
+  const shot=name=>p.screenshot({path:'test-screens/'+name+'.png'});
+  const fit=async selector=>{
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+    const errors=await p.locator(selector).evaluateAll(nodes=>nodes.filter(b=>b.clientWidth&&(b.scrollWidth>b.clientWidth+1||getComputedStyle(b).whiteSpace!=='nowrap')).map(b=>b.textContent));
+    assert.deepEqual(errors,[]);
+  };
+  await p.goto(root+'/school.html');
+  for(const width of [320,375,390,430]){
+    await p.setViewportSize({width,height:844});
+    await fit('.academy-map button,.academy-shortcuts button,.academy-exchange');
+  }
+  await p.setViewportSize({width:375,height:812});
+  await click('선택 범위 단어 카드');
+  await fit('.range-card button');
+  const edges=await p.locator('.range-card').evaluateAll(rows=>rows.map(row=>{
+    const a=row.firstChild.getBoundingClientRect(),b=row.lastChild.getBoundingClientRect();
+    return [b.x-a.right,b.right];
+  }));
+  assert.equal(edges.length,20);
+  assert.ok(edges.every(([gap,x])=>gap>=12&&x===edges[0][1]));
+  await shot('range-cards');
+  await click('← 학원마을 지도');
+  await p.evaluate(async()=>{
+    state.stats[W[0].id]={right:3,wrong:1,recovered:false};
+    await WAAdventure.update(s=>{
+      s.testEconomy.gems=391;
+      s.testEconomy.tests=[1,3,2,4,5,4,5,1].map((score,i)=>({
+        completedAt:Date.now()-(8-i)*86400000,from:1,to:2,score,retry:i===7,gems:0,
+        questions:Array(5).fill({}),results:Array.from({length:5},(_,n)=>({correct:n<score,prompt:'그리다',value:'draw',answer:'draw'}))
+      }));
+    });
+  });
+  await click('연습 학습 기록');
+  assert.equal(await p.locator('.record-ring').innerText(),'75%');
+  assert.match(await p.locator('.record-row').nth(1).innerText(),/미학습/);
+  await shot('practice-summary');
+  await click('← 학원마을 지도');await click('테스트 기록');
+  assert.equal(await p.locator('.record-ring').innerText(),'69%');
+  assert.equal(await p.locator('.record-chart>div').count(),7);
+  await shot('test-summary');
+  await p.locator('.record-row button').first().click();
+  await p.getByRole('heading',{name:'테스트 결과',exact:true}).waitFor();
+  await p.goto(root+'/adventure.html?view=shop');
+  await fit('.shop-wallet>button,.shop-wallet>a');
+  const one=await p.locator('.shop-wallet>button').boundingBox(),two=await p.locator('.shop-wallet>a').boundingBox();
+  assert.ok(one.width===two.width&&two.y>=one.y+one.height+8);
+  await p.locator('.shop-wallet').scrollIntoViewIfNeeded();await shot('shop-actions');
+  for(const path of ['school','phonics','smart','adventure']){
+    await p.goto(root+'/'+path+'.html');
+    assert.equal(await p.getByText('← 학습 앱 홈',{exact:true}).count(),0);
+    assert.equal(await p.locator('.wa-main button').count(),4);
+  }
+ }finally{await browser.close();}
+});

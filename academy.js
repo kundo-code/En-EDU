@@ -131,10 +131,16 @@
       button('작성 중인 테스트 종료',async()=>{if(!confirm('작성 중인 답안을 종료할까요?'))return;await game.update(s=>{s.testEconomy.draft=null;});home();},shortcuts);
     }
     button('테스트 기록',renderHistory,shortcuts);
-    button('연습 학습 기록',()=>report(),shortcuts);
+    button('연습 학습 기록',practiceHistory,shortcuts);
     button('선택 범위 단어 카드',()=>{
       const words=exam.pool(W,from,to); heading(`UNIT ${from}–${to} 단어 카드`);
-      for(const w of words){const row=el('article','');row.className='panel';el('strong',(w.display||w.w)+' · '+w.k,row);button('🔊 '+w.w+' 듣기',()=>speak(w.display||w.w),row);}
+      for(const w of words){
+        const row=el('article','');row.className='panel range-card';
+        const copy=el('div','',row);
+        el('strong',w.display||w.w,copy);
+        el('span',w.k,copy);
+        button('🔊 듣기',()=>speak(w.display||w.w),row).setAttribute('aria-label',(w.display||w.w)+' 듣기');
+      }
     },shortcuts);
     const reviewActions = el('div','',shortcuts);
     reviewActions.className = 'academy-review-actions';
@@ -309,10 +315,74 @@
     button('다른 UNIT 선택',()=>home());
     el('a','가족 보상 상점으로 가기').href='adventure.html?view=shop';
   }
-  function renderHistory(){
-    heading('테스트 기록');const tests=game.read().testEconomy.tests;
-    if(!tests.length)el('p','아직 제출한 테스트가 없어요.');
-    [...tests].reverse().forEach(test=>button(`${new Date(test.completedAt).toLocaleString('ko-KR')} · ${test.book||'Junior 1'} · UNIT ${test.from}–${test.to} · ${test.score}/${test.questions.length}${test.retry?' · 오답 연습':''}`,()=>renderResult(test)));
+  const rate=(right,total)=>total?Math.round(100*right/total):0;
+  function summaryCard(title,right,total,facts){
+    const box=el('section','');box.className='record-summary';
+    const ring=el('div',total?rate(right,total)+'%':'—',box);
+    ring.className='record-ring';ring.style.setProperty('--pct',rate(right,total)+'%');
+    const body=el('div','',box);
+    el('strong',title,body);
+    el('p',total?'정답 '+right+' / '+total+'문항':'아직 푼 문제가 없어요',body);
+    el('small',facts,body);
   }
+  function recordRow(title,detail,right,total,action){
+    const row=el('article','');row.className='record-row';
+    const top=el('div','',row);
+    el('strong',title,top);
+    el('b',total?rate(right,total)+'%':'미학습',top);
+    const bar=el('div','',row);bar.className='record-track';
+    if(total){bar.classList.add('attempted');el('i','',bar).style.width=rate(right,total)+'%';}
+    const foot=el('div','',row);
+    el('small',detail,foot);
+    if(action)button('결과 보기',action,foot).setAttribute('aria-label',title+' 결과 보기');
+  }
+  function practiceHistory(){
+    heading('연습 학습 기록');
+    const units=new Map();
+    for(const w of W){
+      if(!units.has(w.u))units.set(w.u,{right:0,wrong:0,seen:0,size:0});
+      const group=units.get(w.u),s=state.stats[w.id]||{};
+      group.size++;group.right+=s.right||0;group.wrong+=s.wrong||0;
+      if(s.right||s.wrong)group.seen++;
+    }
+    const sum=key=>[...units.values()].reduce((n,g)=>n+g[key],0);
+    summaryCard(selectedBook+' · 누적 정답률',sum('right'),sum('right')+sum('wrong'),
+      '학습 '+sum('seen')+'/'+W.length+'단어 · 복습 대기 '+weak().length+'개');
+    el('p','전체 누적 '+state.xp+' XP · 같은 단어의 반복 연습 포함').className='record-caption';
+    el('h2','UNIT별 학습 현황');
+    for(const [n,g] of [...units].sort((a,b)=>a[0]-b[0])){
+      recordRow('UNIT '+n+' · '+(U[n-1]||''),'학습 '+g.seen+'/'+g.size+'단어 · 정답 '+g.right+'회 · 오답 '+g.wrong+'회',g.right,g.right+g.wrong);
+    }
+    el('p',storage?'이 기기의 학습 기록입니다.':'저장소를 사용할 수 없어 기록이 유지되지 않을 수 있습니다.').className='muted';
+  }
+  function renderHistory(){
+    heading('테스트 기록');
+    const tests=game.read().testEconomy.tests;
+    if(!tests.length){el('p','아직 제출한 테스트가 없어요.');return;}
+    const exams=tests.filter(t=>!t.retry);
+    const total=exams.reduce((n,t)=>n+t.questions.length,0);
+    const correct=exams.reduce((n,t)=>n+t.score,0);
+    summaryCard('전체 교재 · 시험 정답률',correct,total,'시험 '+exams.length+'회 · 오답 연습 '+(tests.length-exams.length)+'회');
+    el('p','시험 문항 기준 · 미응답 포함 · 오답 연습 제외').className='record-caption';
+    if(exams.length){
+      const recent=exams.slice(-7);
+      el('h2','최근 시험 점수');
+      const chart=el('div','');chart.className='record-chart';
+      for(const t of recent){
+        const col=el('div','',chart),score=rate(t.score,t.questions.length),date=new Date(t.completedAt);
+        el('b',score+'점',col);
+        const track=el('div','',col);el('i','',track).style.height=score+'%';
+        el('small',(date.getMonth()+1)+'/'+date.getDate(),col);
+      }
+    }
+    el('h2','회차별 결과');
+    for(const t of [...tests].reverse()){
+      const date=new Date(t.completedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      recordRow((t.book||'Junior 1')+' · UNIT '+t.from+(t.to!==t.from?'–'+t.to:''),
+        date+' · '+(t.retry?'오답 연습':'시험')+' '+t.score+'/'+t.questions.length+' 정답',t.score,t.questions.length,()=>renderResult(t));
+    }
+  }
+
+  report=practiceHistory;
   try {home();}catch(e){notice(e.message);}
 })();

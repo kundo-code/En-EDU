@@ -112,10 +112,10 @@
     // Preserve page-specific navigation, replacing the old duplicate home link.
     const local=host.querySelector('.adventure-nav');
     if(local){
-      local.querySelector('a[href="index.html"]')?.remove();
+      local.querySelector('a[href="index.html"], a[href="/"]')?.remove();
       links.append(local);
     }
-    const oldHome=host.querySelector(':scope > p > a[href="index.html"],:scope > a[href="index.html"]');
+    const oldHome=host.querySelector(':scope > p > a:is([href="index.html"],[href="/"]),:scope > a:is([href="index.html"],[href="/"])');
     if(oldHome){
       const parent=oldHome.parentElement;
       oldHome.remove();
@@ -159,4 +159,60 @@
   setInterval(sync, 250);
   audio.addEventListener('error', () => {error.hidden = false; error.textContent = '배경 음악 파일을 확인해 주세요.';});
   sync();
+})();
+
+// Fit text-only controls after layout, including newly rendered UNITs and labels.
+(() => {
+  const selector='button, .academy-exchange, .shop-wallet > a, a.action';
+  const dirty=new Set();
+  let frame=0;
+  function fit(){
+    frame=0;
+    const visible=[...dirty].filter(b=>b.isConnected&&!b.childElementCount&&b.clientWidth&&b.textContent.trim());
+    dirty.clear();
+    for(const b of visible){
+      b.style.removeProperty('font-size');
+      b.style.whiteSpace='nowrap';
+      b.style.minWidth='0';
+    }
+    const sizes=visible.map(b=>{
+      if(b.scrollWidth<=b.clientWidth)return 0;
+      const css=getComputedStyle(b), pad=parseFloat(css.paddingLeft)+parseFloat(css.paddingRight);
+      return Math.max(10,Math.floor(parseFloat(css.fontSize)*(b.clientWidth-pad-1)/Math.max(1,b.scrollWidth-pad)*10)/10);
+    });
+    visible.forEach((b,i)=>{if(sizes[i])b.style.fontSize=sizes[i]+'px';});
+    for(const b of visible){
+      if(b.scrollWidth>b.clientWidth+1){
+        b.style.whiteSpace='normal';
+        b.style.overflowWrap='anywhere';
+      }
+    }
+  }
+  function queue(b){
+    dirty.add(b);
+    if(!frame)frame=requestAnimationFrame(fit);
+  }
+  const width=new WeakMap();
+  const observer=new ResizeObserver(items=>{
+    for(const {target:b} of items){
+      if(width.get(b)!==b.clientWidth){width.set(b,b.clientWidth);queue(b);}
+    }
+  });
+  function attach(node){
+    if(node.nodeType!==1)return;
+    if(node.matches(selector)){observer.observe(node);queue(node);}
+    for(const b of node.querySelectorAll(selector)){observer.observe(b);queue(b);}
+  }
+  attach(document.body);
+  new MutationObserver(records=>{
+    for(const r of records){
+      if(r.target.matches?.(selector))queue(r.target);
+      r.addedNodes.forEach(attach);
+      for(const n of r.removedNodes)if(n.nodeType===1&&!n.isConnected){
+        observer.unobserve(n);
+        for(const b of n.querySelectorAll(selector))observer.unobserve(b);
+      }
+    }
+  }).observe(document.body,{childList:true,subtree:true});
+  document.fonts?.ready.then(()=>document.querySelectorAll(selector).forEach(queue));
 })();
