@@ -32,6 +32,7 @@
   const claimed = new Set();
   const startRound = begin;
   begin = function (words) {
+    window.waSkippedCount = 0;
     streak = bestStreak = bonusGems = 0;
     claimed.clear();
     startRound(words);
@@ -209,6 +210,7 @@
       skip.disabled = true;
       pass.disabled = true;
       streak = 0;
+      window.waSkippedCount++;
       onward(1, box).click();
     }, box);
     // Leaving this view must release the microphone and ignore late results.

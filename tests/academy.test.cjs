@@ -102,3 +102,17 @@ test('every built-in UNIT accepts textbook spelling and the stored short form',(
     }
   }
 });
+
+test('imported spelling accepts stored phrase and bare word in practice and exams',()=>{
+  const {exam}=setup();
+  for (const display of ['to explore','a poster','an apple','to find','to welcome','a nest','to draw']) {
+    const word={id:'custom',w:display,display,u:1,k:'뜻',book:'Custom'};
+    const [q]=exam.questions([word],1,1,1);
+    const bare=display.split(' ')[1];
+    for (const [value,ok] of [[display,true],[bare,true],[bare+'z',false],['the '+bare,false],['',false]]) {
+      assert.equal(exam.correctSpelling(word,value),ok);
+      assert.equal(exam.correct(q,value),ok);
+    }
+  }
+  assert.equal(exam.correctSpelling({w:'to look up',display:'to look up'},'look up'),false);
+});
