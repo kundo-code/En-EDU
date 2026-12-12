@@ -46,7 +46,7 @@
     if (!node) { node = el('p', ''); node.id = 'academy-notice'; node.setAttribute('role','status'); }
     node.textContent = message;
   }
-  function heading(text) {app.replaceChildren(); button('← 학원마을 지도', () => home()); el('h1', text);}
+  function heading(text) {app.replaceChildren(); button('← 학원마을 지도', () => home()).classList.add('wa-return'); el('h1', text);}
   function options(parent, label, id, values, value) {
     const wrap = el('label', label, parent); wrap.htmlFor = id;
     const select = el('select', '', wrap); select.id = id; select.setAttribute('aria-label',label);
@@ -168,14 +168,52 @@
       return {...word,practiceMode:type};
     }));
   }
+  // Display only. Do not add these labels to the exam question bank.
+  const unitLabels = new Map();
+  for (const [label, list] of Object.entries({
+    형용사:'Native American|Mexican|Dutch|Indian|excited|wooden|special|regular|fun|important|safe|natural|kind|popular|active|fit|strong|proud|Northern|fair|healthy|sugary|friendly|flat|large|warm|selfish|angry|different|whole|brave|calm|first|famous|wide|narrow|British|real|thin|afraid|old|similar|light|recyclable|flexible|sick|scared|wet|comfortable|interesting|careful|broken|blind|bright',
+    부사:'already|outside|quickly|instead|early|differently|inside|soon|enough',
+    전치사:'between|above|under|without|across',
+    대명사:'somebody|both',
+    한정사:'several',
+    명사:'wood|ground|mud|paint|friendship|rhythm|spice|safety|staff|science|dough|flour|plastic|detergent|vinegar|lava|fur|meat|beef|blood|equipment|cement|the Earth|tag|treasure|soil|fireworks|sunlight|skin|sunscreen|matching shirts|eye contact|the ground|nature|size|the front|North America|the middle|the earth|the last|space'
+  })) for (const key of list.split('|')) unitLabels.set(key,label);
+  const builtin = new Set(window.WAAcademyBooks.flatMap(book=>book.words));
+  function unitPos(word) {
+    if (/^to /i.test(word.display)) return '동사';
+    if (/^an? /i.test(word.display)) return '명사';
+    if (builtin.has(word)) return unitLabels.get(word.w) || '미분류';
+    return ({noun:'명사',verb:'동사',adjective:'형용사',adverb:'부사'})[word.pos] || '미분류';
+  }
   // Each map tile opens the complete unit vocabulary before practice.
   unit = n => {
     from=n;to=n;heading(selectedBook+' · UNIT '+n);el('p',U[n-1]);
+    button('이 UNIT 게임·시험 시작',()=>{home();app.querySelector('.academy-setup').scrollIntoView();}).className='primary unit-start';
     const controls=el('div','');
     controls.className='unit-word-controls';
-    const table=el('table','');
+    const reveal=button('‹ 듣기 · 말하기 열기',()=>{
+      viewport.scrollLeft = viewport.scrollLeft>8 ? 0 : viewport.scrollWidth;
+      syncAudio();
+    });
+    reveal.className='unit-reveal';
+    reveal.setAttribute('aria-controls','unit-scroll');
+    const viewport=el('div','');
+    viewport.id='unit-scroll';
+    viewport.setAttribute('role','region');
+    viewport.setAttribute('aria-label','단어장 · 왼쪽으로 밀어 듣기와 말하기 열기');
+    function syncAudio(){
+      const open=viewport.scrollLeft>8;
+      reveal.textContent=open?'단어장 펼치기 ›':'‹ 듣기 · 말하기 열기';
+      reveal.setAttribute('aria-expanded',String(open));
+    }
+    viewport.addEventListener('scroll',syncAudio,{passive:true});
+    syncAudio();
+    const table=el('table','',viewport);
+    const head=el('tr','',el('thead','',table));
+    for(const title of ['스펠링','뜻','품사','듣기 · 말하기']) el('th',title,head).scope='col';
+    const body=el('tbody','',table);
     table.className='unit-word-table';
-    for(const [name,label] of [['spelling','스펠링'],['meaning','뜻']]){
+    for(const [name,label] of [['spelling','스펠링'],['meaning','뜻'],['pos','품사']]){
       const toggle=button(label+' 전체 가리기',()=>{
         const hidden=toggle.getAttribute('aria-pressed')!=='true';
         toggle.setAttribute('aria-pressed',String(hidden));
@@ -192,8 +230,8 @@
     });
     observer.observe(app,{childList:true});
     for(const w of W.filter(w=>w.u===n)){
-      const row=el('tr','',table);
-      for(const [name,value] of [['spelling',w.display||w.w],['meaning',w.k]]){
+      const row=el('tr','',body);
+      for(const [name,value] of [['spelling',w.display||w.w],['meaning',w.k],['pos',unitPos(w)]]){
         const cell=el('td','',row);
         cell.dataset.wordField=name;
         el('span',value,cell);
@@ -209,7 +247,7 @@
       mic.type='button';
       mic.onclick=()=>window.waUnitSpeaking(w,mic,status,table);
     }
-    button('이 UNIT 게임·시험 시작',()=>{home();app.querySelector('.academy-setup').scrollIntoView();}).className='primary';
+
   };
   function renderPaper() {
     const draft = game.read().testEconomy.draft;

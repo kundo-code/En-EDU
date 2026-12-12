@@ -99,7 +99,7 @@ test('cat reactions animate and background music plays independently of effects'
       assert.equal(running, true, reaction);
       await page.getByText(caption, {exact: true}).waitFor();
     }
-    await page.getByText('🎵 배경 음악 · 효과음 설정', {exact: true}).click();
+    await page.locator('#wa-audio-settings summary').click();
     await page.getByLabel('배경 음악 켜기').check();
     await page.waitForFunction(() => window.testBackgroundMusic.currentTime > 0, undefined, {timeout: 8000});
     const settings = await page.evaluate(() => ({
@@ -154,7 +154,7 @@ test('tap, wrong answer and correct answer play their assigned MP3 files', async
       });
     });
     await page.goto('http://127.0.0.1:8000/adventure.html');
-    await page.getByText('🎵 배경 음악 · 효과음 설정', {exact:true}).click();
+    await page.locator('#wa-audio-settings summary').click();
     const heard = filename => page.waitForFunction(name =>
       window.playedEffects.some(path => path.endsWith(name)), filename);
     assert.equal(await page.locator('#wa-audio-settings').getByLabel('효과음 음량').count(), 1);
@@ -184,7 +184,7 @@ test('music defaults to 10%, pauses throughout games and speech, restores home s
  });
  await page.goto('http://127.0.0.1:8000/school.html');
  assert.equal(await page.getByLabel('배경 음악 켜기').isChecked(),true);
- await page.getByText('🎵 배경 음악 · 효과음 설정',{exact:true}).click();
+ await page.locator('#wa-audio-settings summary').click();
  await page.waitForFunction(()=>window.testMusic.currentTime>0);
  assert.equal(await page.evaluate(()=>window.testMusic.volume),0.1);
  await page.getByRole('button',{name:'선택한 범위로 시작'}).click();
@@ -209,6 +209,7 @@ test('music defaults to 10%, pauses throughout games and speech, restores home s
  await page.waitForFunction(()=>window.testMusic.paused);
  assert.equal(await page.getByLabel('배경 음악 켜기').isEnabled(),false);
  await page.getByRole('button',{name:'← 학원마을 지도',exact:true}).click();
+ await page.locator('#wa-audio-settings summary').click();
  await page.getByLabel('배경 음악 켜기').uncheck();
  await page.reload();assert.equal(await page.getByLabel('배경 음악 켜기').isChecked(),false);
  assert.equal(await page.evaluate(()=>localStorage.getItem('wa-music')),'off');
