@@ -22,6 +22,34 @@
   const output = panel.querySelector('output');
   const error = panel.querySelector('p');
   if (window.waEffectsSettings) panel.append(window.waEffectsSettings);
+  const canVibrate = typeof navigator.vibrate === 'function';
+  let taps = get('wa-haptic','on') !== 'off';
+  function pulse() {
+    try { return navigator.vibrate(15); } catch { return false; }
+  }
+  if (canVibrate) {
+    const label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = taps;
+    label.append(check,' 버튼 진동');
+    panel.append(label);
+    check.onchange = () => {
+      taps = check.checked;
+      put('wa-haptic', taps ? 'on' : 'off');
+      if (taps) pulse();
+    };
+  }
+  // One trusted activation per tap, including controls created during a game.
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || !event.detail) return;
+    const el = event.target.closest('button,a[href],summary,[role="button"],input[type=button],input[type=submit],.academy-games label,.academy-tracks label');
+    if (!el || el.closest(':disabled,[aria-disabled="true"]') || el.control?.disabled) return;
+    if (canVibrate && taps && pulse()) return;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.animate?.([{filter:'brightness(.92)'},{filter:'brightness(1)'}],120);
+    }
+  }, true);
   const style = document.createElement('style');
   style.textContent = `
     .wa-toolbar{position:sticky;top:0;z-index:150;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start;gap:6px;padding:6px 0;margin-bottom:10px;background:#f4faf4f5;backdrop-filter:blur(12px);border-radius:15px}
