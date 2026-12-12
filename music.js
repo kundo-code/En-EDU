@@ -11,7 +11,7 @@
   audio.preload = 'none';
   const panel = document.createElement('details');
   panel.id = 'wa-audio-settings';
-  panel.innerHTML = `<summary>🎵 배경 음악 · 효과음 설정</summary>
+  panel.innerHTML = `<summary aria-label="배경 음악 · 효과음 설정" title="배경 음악 · 효과음 설정">⚙</summary>
     <fieldset>
       <legend>배경 음악</legend>
       <label><input type="checkbox"> 배경 음악 켜기</label>
@@ -24,9 +24,23 @@
   if (window.waEffectsSettings) panel.append(window.waEffectsSettings);
   const style = document.createElement('style');
   style.textContent = `
-    #wa-audio-settings { margin:14px 0; padding:12px; background:#fff8e8; border-radius:12px; color:#254438; }
+    .wa-toolbar{position:sticky;top:0;z-index:150;display:flex;align-items:flex-start;gap:6px;padding:6px 0;margin-bottom:10px;background:#f4faf4f5;backdrop-filter:blur(12px);border-radius:15px}
+    .wa-toolbar .wa-links{flex:1;display:flex;align-items:stretch;gap:5px;flex-wrap:wrap}
+    .wa-toolbar nav,.wa-toolbar .adventure-nav{display:contents;position:static}
+    .wa-toolbar .wa-links :is(button,a),#wa-audio-settings summary{box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;margin:0;padding:6px 9px;border:1px solid #cadfd2;border-radius:13px;background:white;color:#214c3a;font:700 14px system-ui;word-break:keep-all;box-shadow:0 2px 0 #214c3a12}
+    .wa-toolbar .wa-links nav button{padding-inline:3px;font-size:13px}
+    .wa-toolbar .wa-links [aria-pressed=true],#wa-audio-settings[open] summary{background:#225b45;color:white}
+    #wa-audio-settings{box-sizing:border-box;margin:0;padding:0;flex:none;color:#254438;border:0;background:none}
+    #wa-audio-settings summary{font-size:24px;width:44px;list-style:none;margin-left:auto}
+    #wa-audio-settings summary::-webkit-details-marker{display:none}
+    #wa-audio-settings[open]{position:absolute;right:0;top:6px;width:min(340px,100%);max-height:80vh;overflow:auto;background:#fffaf0;padding:0 10px 12px;border-radius:15px;box-shadow:0 8px 28px #143c3033}
+    .wa-toolbar:has(details[open]) .wa-links{margin-right:50px}
+    .wa-toolbar:has(details[open]){min-height:56px;box-sizing:border-box}
+    body.wa-playing .wa-companion,body.wa-playing #wa-growth,body.wa-unit .wa-companion,body.wa-unit #wa-growth,body.wa-study .wa-companion{display:none!important}
+    @media print{.wa-toolbar{display:none}}
     #wa-audio-settings summary { cursor:pointer; font-weight:700; }
     #wa-audio-settings fieldset { margin:12px 0 0; padding:8px 12px; min-width:0; border:1px solid #decda6; border-radius:10px; }
+    #wa-audio-settings input[type=checkbox]{width:20px;height:20px;min-height:0;vertical-align:middle;margin:0 6px 0 0;accent-color:#286549}
     #wa-audio-settings legend { font-weight:700; }
     #wa-audio-settings .wa-audio-volume { display:flex; align-items:center; gap:12px; margin-top:8px; }
     #wa-audio-settings input[type="range"] { flex:1; min-width:0; width:auto; margin:0; accent-color:#388c46; }
@@ -37,6 +51,8 @@
   function updateVolume() {
     const next = !!document.querySelector('#practice-game, #choices, #opts, #spell, #answers, .test-paper, .adventure-clue');
     studying = next;
+    document.body.classList.toggle('wa-playing',next);
+    document.body.classList.toggle('wa-unit',!!document.querySelector('#unit-scroll'));
     audio.volume = volume;
     toggle.checked = enabled && !studying;
     toggle.disabled = studying;
@@ -61,7 +77,47 @@
     updateVolume();
   };
   const host = document.querySelector('main') || document.body;
-  host.append(panel);
+  const bar=document.createElement('div');
+  bar.className='wa-toolbar';
+  const links=document.createElement('div');
+  links.className='wa-links';
+  bar.append(links,panel);
+  host.prepend(bar);
+  const menu=document.querySelector('body > nav, .adventure-nav');
+  if(menu) links.append(menu);
+  const homeLink=host.querySelector(':scope > p > a[href="index.html"],:scope > a[href="index.html"]');
+  if(homeLink){
+    const parent=homeLink.parentElement;
+    homeLink.removeAttribute('style');
+    links.append(homeLink);
+    if(parent.tagName==='P'&&!parent.textContent.trim())parent.remove();
+  }
+  const phonicsMap=host.querySelector('header button[onclick="home()"]');
+  if(phonicsMap)links.append(phonicsMap);
+  const screen=host.querySelector('#app,#smart');
+  if(screen){
+    // Keep the original handlers; a marker expires on every screen replacement.
+    let marker,previous;
+    const moveBack=()=>{
+      if(marker?.isConnected)return;
+      previous?.remove();
+      const back=screen.querySelector('button[onclick="home()"],#back,#home') ||
+        Array.from(screen.children).find(el=>el.tagName==='BUTTON'&&el.textContent==='← 지도') ||
+        screen.querySelector('.wa-return');
+      if(!back)return;
+      if(phonicsMap){back.remove();return;}
+      marker=document.createComment('navigation');
+      back.replaceWith(marker);
+      previous=back;
+      links.append(back);
+    };
+    new MutationObserver(moveBack).observe(screen,{childList:true,subtree:true});
+    moveBack();
+  }
+  document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target))panel.open=false;});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&panel.open){panel.open=false;panel.querySelector('summary').focus();}
+  });
   const activate = () => {active = true; sync();};
   document.addEventListener('pointerdown', activate, {passive:true});
   document.addEventListener('keydown', activate);

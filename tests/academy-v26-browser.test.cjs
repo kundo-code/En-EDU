@@ -7,9 +7,9 @@ test('grouped map, original spellings, blank exam submission and custom upload m
  assert.equal(await page.locator('#app > section').first().getAttribute('class'),'panel academy-shortcuts');
  const review=await page.getByRole('button',{name:'연습 오답 복습',exact:true}).boundingBox();
  const exchange=await page.getByRole('link',{name:/가족 상점에서 포인트로 전환/}).boundingBox();
- assert.ok(review && exchange && review.x+review.width<=exchange.x && Math.abs(review.y-exchange.y)<2);
+ assert.ok(review && exchange && exchange.y>=review.y+review.height && exchange.width>review.width*2);
  await page.locator('.academy-map details').filter({has:page.locator('summary',{hasText:'Junior'})}).getByRole('button',{name:'UNIT 3 · 10단어',exact:true}).click();
- assert.equal(await page.locator('.unit-word-table tr').count(),10);assert.match(await page.locator('.unit-word-table').innerText(),/to call/);assert.match(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
+ assert.equal(await page.locator('.unit-word-table tbody tr').count(),10);assert.match(await page.locator('.unit-word-table').innerText(),/to call/);assert.match(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
  await page.getByRole('button',{name:'스펠링 전체 가리기'}).click();
  assert.doesNotMatch(await page.locator('.unit-word-table').innerText(),/to call/);
  assert.match(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
@@ -21,6 +21,11 @@ test('grouped map, original spellings, blank exam submission and custom upload m
   start(){this.onresult({results:[[{transcript:'to call'}]]});}
   abort(){}
  };});
+ await page.getByRole('button',{name:'품사 전체 가리기'}).click();
+ assert.equal(await page.locator('.unit-word-controls [aria-pressed=true]').count(),2);
+ assert.equal(await page.locator('[data-word-field=pos] span:first-child').first().isVisible(),false);
+ await page.getByRole('button',{name:'품사 전체 보이기'}).click();
+ await page.getByRole('button',{name:/듣기 · 말하기 열기/}).click();
  const callRow=page.locator('.unit-word-table tr').filter({hasText:'to call'});
  const listen=await callRow.getByRole('button',{name:'🔊 듣기'}).boundingBox();
  const mic=callRow.getByRole('button',{name:'🎤 말하기'});
@@ -111,4 +116,47 @@ test('home reward shop sits inside the profile under the mission chest and lists
   await book.waitFor();
   assert.equal(await page.evaluate(()=>window.WAAdventure.read().rewards.find(item=>item.id==='family-v1-book').cost*10),800);
  } finally {await browser.close();}
+});
+
+test('all UNIT labels, independent masks, slide controls, toolbar and game focus',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:360,height:800}});
+  await page.goto(root+'/school.html');
+  const result=await page.evaluate(()=>{
+    const rows=[];
+    for(const book of WAAcademyBooks){
+      const select=document.querySelector('#app select[aria-label="교재 선택"]');
+      select.value=book.name;
+      select.dispatchEvent(new Event('change'));
+      for(const u of new Set(book.words.map(w=>w.u))){
+        unit(u);
+        rows.push(...Array.from(document.querySelectorAll('[data-word-field=pos]'),c=>c.firstChild.textContent));
+      }
+      home();
+    }
+    unit(1);
+    return rows;
+  });
+  assert.equal(result.length,360);
+  assert.ok(result.every(label=>label && label!=='미분류'));
+  assert.equal(await page.locator('.wa-toolbar .wa-return').count(),1);
+  assert.equal(await page.locator('.wa-toolbar #wa-audio-settings > summary').count(),1);
+  for(const name of ['스펠링','뜻','품사'])await page.getByRole('button',{name:name+' 전체 가리기'}).click();
+  assert.equal(await page.locator('.unit-word-controls [aria-pressed=true]').count(),3);
+  assert.equal(await page.locator('[data-word-field] span:first-child:visible').count(),0);
+  await page.getByRole('button',{name:'뜻 전체 보이기'}).click();
+  assert.equal(await page.locator('.unit-word-controls [aria-pressed=true]').count(),2);
+  for(const width of [320,360,390,768]){
+    await page.setViewportSize({width,height:800});
+    const scroll=page.locator('#unit-scroll');
+    assert.ok(await scroll.evaluate(e=>e.scrollLeft===0&&e.scrollWidth>e.clientWidth));
+    await page.locator('.unit-reveal').click();
+    assert.ok(await scroll.evaluate(e=>e.scrollLeft>100&&document.documentElement.scrollWidth<=innerWidth));
+    await page.locator('.unit-reveal').click();
+  }
+  await page.evaluate(()=>{pool=W;begin([{...W[0],practiceMode:'speak'}]);});
+  assert.equal(await page.locator('.wa-companion').isVisible(),false);
+  assert.equal(await page.locator('.wa-toolbar').getByRole('button',{name:'← 지도'}).count(),1);
+ }finally{await browser.close();}
 });
