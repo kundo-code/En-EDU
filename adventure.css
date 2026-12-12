@@ -120,3 +120,19 @@ body.wa-study .wa-companion { background:linear-gradient(90deg,#fff1d8a8,#fff1d8
 #speech-report .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
 #speech-report .actions button{font-size:14px;margin:0}
 #speech-report .actions button:last-child{background:white;color:#963a2a}
+#speech-report .transfer{padding:12px;background:#f0f6ec;border-radius:16px;border:1px solid #d6e6d8}
+#speech-report .transfer p{margin:6px 0}
+#speech-report .transfer .actions{margin-top:10px}
+#speech-report .transfer button{font-size:14px;padding:7px}
+#speech-report .transfer .actions button:last-child{background:#225b45;color:white}
+#speech-report .transfer [role=status]{font-weight:700;color:#24563f}
+#speech-report .transfer input[hidden],#speech-report button[hidden]{display:none}
+#speech-report .compare table{width:100%;table-layout:fixed;border-spacing:0;text-align:center;border-radius:12px;overflow:hidden;font-size:14px;background:white}
+#speech-report .compare :is(td,th){padding:10px 3px;border-bottom:1px solid #e1ece1;overflow-wrap:anywhere}
+#speech-report .compare th:first-child{width:39%;text-align:left;padding-left:8px}
+#speech-report .compare thead{background:#215443;color:white}
+#speech-report .compare td{font-variant-numeric:tabular-nums}
+#speech-report .compare tbody tr:first-child td{font-weight:800;background:#e8f2e6;color:#20563e}
+#speech-report .compare .insight{padding:12px;background:#e7f3e4;color:#24563f;border-radius:12px;font-weight:700}
+#speech-report .compare details small{margin:0 0 10px}
+#speech-report .detail-env{margin-top:6px}

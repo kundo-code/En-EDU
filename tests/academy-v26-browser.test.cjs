@@ -235,7 +235,7 @@ test('speech diagnostics: Safari and standalone, PIN, alternate transcripts, met
   assert.equal(await report.locator('article').count(),3);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.screenshot({path:'test-screens/speech-mobile.png',fullPage:true});
-  const [download]=await Promise.all([page.waitForEvent('download'),page.getByText('CSV 저장').click()]);
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByText('CSV 저장',{exact:true}).click()]);
   const csv=require('node:fs').readFileSync(await download.path(),'utf8');
   assert.match(csv,/a toaster/);assert.doesNotMatch(csv,/network/);
   await page.getByText('자동 기록 끄기').click();
@@ -246,7 +246,7 @@ test('speech diagnostics: Safari and standalone, PIN, alternate transcripts, met
   await page.getByLabel('부모 PIN 입력',{exact:true}).fill('4729');
   await page.getByRole('button',{name:'부모 PIN 입력',exact:true}).click();
   page.once('dialog',dialog=>dialog.accept());
-  await page.getByText('진단 기록 삭제').click();
+  await page.getByText('이 환경 원본 삭제').click();
   await page.waitForFunction(()=>!localStorage.getItem('wa-speech-v29'));
   assert.ok(await page.evaluate(()=>!!WAAdventure.read().pin));
  }finally{await browser.close();}
@@ -279,5 +279,60 @@ test('speech diagnostic timeout, cancellation and blocked storage never prevent 
   await page.evaluate(()=>rec.onresult({results:[[{transcript:'draw'}]]}));
   await page.getByRole('button',{name:'결과 보기'}).click();
   assert.match(await page.locator('#app').innerText(),/1 \/ 1 정답/);
+ }finally{await browser.close();}
+});
+
+test('parent compares isolated Safari and PWA logs via V2.9 CSV, deduplicates and clears copies only',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const setup=async(env,codes)=>{
+    const p=await browser.newPage({viewport:{width:360,height:800},userAgent:'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
+    p.setDefaultTimeout(4500);
+    if(env!=='Safari')await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+    await p.goto(root+'/adventure.html?view=parent&report=speech');
+    await p.evaluate(({env,codes})=>{
+      const items=codes.map((code,i)=>({at:Date.now()-i*1000,env,mode:i===2?'UNIT 단어장':'자유 연습',book:'Junior 1',unit:'1',word:i===2?'to draw':'a poster',heard:'a, "poster"',accepted:code==='match'?'a poster':'',partial:false,code,ms:env==='Safari'?1200:1700,after:code==='match'?200:null}));
+      localStorage.setItem('wa-speech-v29',JSON.stringify(items));
+    },{env,codes});
+    await p.getByLabel('부모 PIN 설정',{exact:true}).fill('4729');await p.getByLabel('PIN 확인').fill('4729');
+    await p.getByRole('button',{name:'부모 PIN 설정',exact:true}).click();
+    await p.locator('#speech-report').waitFor();
+    return p;
+  };
+  const safari=await setup('Safari',['match','match','mismatch']);
+  const pwa=await setup('홈 화면 PWA',['match','network','timeout']);
+  const [file]=await Promise.all([pwa.waitForEvent('download'),pwa.getByText('이 기기 CSV 저장').click()]);
+  const picker=safari.locator('#speech-report input[type=file]');
+  const panel=safari.locator('.compare');
+  const status=safari.locator('.transfer [role=status]');
+  assert.match(await panel.innerText(),/—/);
+  const path=await file.path();
+  await picker.setInputFiles(path);
+  await status.getByText(/추가 3건/).waitFor();
+  assert.match(await panel.innerText(),/66.7%/);assert.match(await panel.innerText(),/33.3%/);
+  assert.match(await panel.innerText(),/0.50초/);
+  assert.match(await panel.innerText(),/공통 단어 2개/);
+  await panel.locator('summary').click();
+  assert.equal(await panel.locator('details tbody tr').count(),2);
+  assert.equal(await safari.locator('#speech-report article').count(),6);
+  assert.match(await safari.locator('#speech-report').innerText(),/a, "poster"/);
+  await safari.screenshot({path:'test-screens/comparison.png'});
+  await picker.setInputFiles(path);await status.getByText(/중복 제외 3건/).waitFor();
+  await picker.setInputFiles({name:'incorrect.csv',mimeType:'text/csv',buffer:Buffer.from('not a record')});
+  await status.getByText(/원본 CSV/).waitFor();
+  await safari.getByLabel('학습 방식').selectOption('자유 연습');
+  assert.match(await panel.innerText(),/100.0%/);assert.match(await panel.innerText(),/50.0%/);
+  await safari.setViewportSize({width:320,height:760});
+  assert.ok(await safari.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await safari.reload();
+  assert.equal(await panel.count(),0);
+  await safari.getByLabel('부모 PIN 입력',{exact:true}).fill('4729');
+  await safari.getByRole('button',{name:'부모 PIN 입력',exact:true}).click();
+  await panel.waitFor();
+  assert.equal(await safari.locator('#speech-report article').count(),6);
+  safari.once('dialog',d=>d.accept());
+  await safari.getByText('가져온 기록만 삭제').click();
+  await safari.waitForFunction(()=>!localStorage.getItem('wa-speech-v29-comparison'));
+  for(const page of [safari,pwa])assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-speech-v29')).length),3);
  }finally{await browser.close();}
 });
