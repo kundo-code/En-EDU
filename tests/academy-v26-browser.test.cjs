@@ -162,3 +162,37 @@ test('all UNIT labels, independent masks, slide controls, toolbar and game focus
   assert.equal(await page.locator('.wa-toolbar').getByRole('button',{name:'← 지도'}).count(),1);
  }finally{await browser.close();}
 });
+
+test('game toolbar keeps all four destinations and audio settings on mobile',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:320,height:760}});
+  page.setDefaultTimeout(5000);
+  const buttons=page.locator('.wa-toolbar .wa-main button');
+  const gear=page.locator('#wa-audio-settings > summary');
+  const check=async()=>{
+   assert.deepEqual(await buttons.allTextContents(),['🏠 홈','🗺️ 모험','📚 단어장','📊 부모']);
+   assert.ok(await gear.isVisible());
+   assert.ok(await buttons.evaluateAll(nodes=>nodes.every(n=>n.offsetWidth>=44&&n.offsetHeight>=44&&n.scrollWidth<=n.clientWidth)&&document.documentElement.scrollWidth<=innerWidth));
+  };
+  for(const path of ['index','smart','phonics','library','adventure','school']){
+    await page.goto(root+'/'+path+'.html');
+    await check();
+  }
+  for(const mode of ['meaning','listen','blank','write','match','sentence','speak']){
+   await page.evaluate(mode=>{
+     pool=W;begin(W.filter(w=>mode!=='sentence'||WAPracticeSentence(w)).slice(0,5).map(w=>({...w,practiceMode:mode})));
+   },mode);
+   await check();
+   await gear.click();
+   assert.ok(await page.getByLabel('배경 음악 켜기').isVisible());
+   await gear.click();
+  }
+  for(const [i,target] of ['home','map','library','parent'].entries()){
+    await page.goto(root+'/school.html');
+    await page.evaluate(()=>{pool=W;begin([{...W[0],practiceMode:'speak'}]);});
+    await buttons.nth(i).click();
+    await page.locator('[data-page="'+target+'"]').waitFor({state:'visible'});
+  }
+ }finally{await browser.close();}
+});
