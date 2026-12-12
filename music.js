@@ -24,17 +24,23 @@
   if (window.waEffectsSettings) panel.append(window.waEffectsSettings);
   const style = document.createElement('style');
   style.textContent = `
-    .wa-toolbar{position:sticky;top:0;z-index:150;display:flex;align-items:flex-start;gap:6px;padding:6px 0;margin-bottom:10px;background:#f4faf4f5;backdrop-filter:blur(12px);border-radius:15px}
+    .wa-toolbar{position:sticky;top:0;z-index:150;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start;gap:6px;padding:6px 0;margin-bottom:10px;background:#f4faf4f5;backdrop-filter:blur(12px);border-radius:15px}
     .wa-toolbar .wa-links{flex:1;display:flex;align-items:stretch;gap:5px;flex-wrap:wrap}
     .wa-toolbar nav,.wa-toolbar .adventure-nav{display:contents;position:static}
     .wa-toolbar .wa-links :is(button,a),#wa-audio-settings summary{box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;margin:0;padding:6px 9px;border:1px solid #cadfd2;border-radius:13px;background:white;color:#214c3a;font:700 14px system-ui;word-break:keep-all;box-shadow:0 2px 0 #214c3a12}
-    .wa-toolbar .wa-links nav button{padding-inline:3px;font-size:13px}
+    .wa-toolbar .wa-main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+    .wa-toolbar .wa-main nav button{padding:5px 0;font-size:13px;max-width:none;min-width:0;white-space:nowrap}
+    .wa-toolbar .wa-context{grid-column:1/-1}
+    .wa-toolbar .wa-context:empty{display:none}
+    .wa-toolbar .wa-context :is(button,a){min-height:40px;padding:5px 10px;font-size:13px}
+    #wa-audio-settings{grid-column:2;grid-row:1}
+    @media(max-width:350px){.wa-toolbar .wa-main nav button{font-size:12px}.wa-toolbar .wa-main{gap:2px}}
     .wa-toolbar .wa-links [aria-pressed=true],#wa-audio-settings[open] summary{background:#225b45;color:white}
     #wa-audio-settings{box-sizing:border-box;margin:0;padding:0;flex:none;color:#254438;border:0;background:none}
     #wa-audio-settings summary{font-size:24px;width:44px;list-style:none;margin-left:auto}
     #wa-audio-settings summary::-webkit-details-marker{display:none}
     #wa-audio-settings[open]{position:absolute;right:0;top:6px;width:min(340px,100%);max-height:80vh;overflow:auto;background:#fffaf0;padding:0 10px 12px;border-radius:15px;box-shadow:0 8px 28px #143c3033}
-    .wa-toolbar:has(details[open]) .wa-links{margin-right:50px}
+    .wa-toolbar:has(details[open]) #wa-audio-settings{z-index:2;grid-column:auto;grid-row:auto}
     .wa-toolbar:has(details[open]){min-height:56px;box-sizing:border-box}
     body.wa-playing .wa-companion,body.wa-playing #wa-growth,body.wa-unit .wa-companion,body.wa-unit #wa-growth,body.wa-study .wa-companion{display:none!important}
     @media print{.wa-toolbar{display:none}}
@@ -79,18 +85,42 @@
   const host = document.querySelector('main') || document.body;
   const bar=document.createElement('div');
   bar.className='wa-toolbar';
+  const primary=document.createElement('div');
+  primary.className='wa-links wa-main';
   const links=document.createElement('div');
-  links.className='wa-links';
-  bar.append(links,panel);
+  links.className='wa-links wa-context';
+  bar.append(primary,panel,links);
   host.prepend(bar);
-  const menu=document.querySelector('body > nav, .adventure-nav');
-  if(menu) links.append(menu);
-  const homeLink=host.querySelector(':scope > p > a[href="index.html"],:scope > a[href="index.html"]');
-  if(homeLink){
-    const parent=homeLink.parentElement;
-    homeLink.removeAttribute('style');
-    links.append(homeLink);
-    if(parent.tagName==='P'&&!parent.textContent.trim())parent.remove();
+  const menu=document.querySelector('body > nav');
+  if(menu) primary.append(menu);
+  else {
+    const nav=document.createElement('nav');
+    nav.setAttribute('aria-label','메인 메뉴');
+    for(const [tab,label] of [['home','🏠 홈'],['map','🗺️ 모험'],['library','📚 단어장'],['parent','📊 부모']]){
+      const item=document.createElement('button');
+      item.type='button';
+      item.textContent=label;
+      item.dataset.tab=tab;
+      item.onclick=()=>{
+        window.waStopSpeaking?.();
+        window.speechSynthesis?.cancel();
+        location.assign('index.html#'+tab);
+      };
+      nav.append(item);
+    }
+    primary.append(nav);
+    // Preserve page-specific navigation, replacing the old duplicate home link.
+    const local=host.querySelector('.adventure-nav');
+    if(local){
+      local.querySelector('a[href="index.html"]')?.remove();
+      links.append(local);
+    }
+    const oldHome=host.querySelector(':scope > p > a[href="index.html"],:scope > a[href="index.html"]');
+    if(oldHome){
+      const parent=oldHome.parentElement;
+      oldHome.remove();
+      if(parent.tagName==='P'&&!parent.textContent.trim())parent.remove();
+    }
   }
   const phonicsMap=host.querySelector('header button[onclick="home()"]');
   if(phonicsMap)links.append(phonicsMap);
