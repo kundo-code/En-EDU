@@ -179,6 +179,7 @@
     명사:'wood|ground|mud|paint|friendship|rhythm|spice|safety|staff|science|dough|flour|plastic|detergent|vinegar|lava|fur|meat|beef|blood|equipment|cement|the Earth|tag|treasure|soil|fireworks|sunlight|skin|sunscreen|matching shirts|eye contact|the ground|nature|size|the front|North America|the middle|the earth|the last|space'
   })) for (const key of list.split('|')) unitLabels.set(key,label);
   const builtin = new Set(window.WAAcademyBooks.flatMap(book=>book.words));
+  const posCodes = {명사:'n.',동사:'v.',형용사:'adj.',부사:'adv.',전치사:'prep.',대명사:'pron.',한정사:'det.'};
   function unitPos(word) {
     if (/^to /i.test(word.display)) return '동사';
     if (/^an? /i.test(word.display)) return '명사';
@@ -234,7 +235,11 @@
       for(const [name,value] of [['spelling',w.display||w.w],['meaning',w.k],['pos',unitPos(w)]]){
         const cell=el('td','',row);
         cell.dataset.wordField=name;
-        el('span',value,cell);
+        const text=el('span',name==='pos' ? posCodes[value] || '–' : value,cell);
+        if(name==='pos'){
+          text.title=value;
+          text.setAttribute('aria-label',value);
+        }
         el('span','•••',cell).hidden=true;
       }
       const cell=el('td','',row);

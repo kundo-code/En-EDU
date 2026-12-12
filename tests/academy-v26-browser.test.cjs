@@ -139,7 +139,7 @@ test('all UNIT labels, independent masks, slide controls, toolbar and game focus
     return rows;
   });
   assert.equal(result.length,360);
-  assert.ok(result.every(label=>label && label!=='미분류'));
+  assert.ok(result.every(label=>/^(n|v|adj|adv|prep|pron|det)\.$/.test(label)));
   assert.equal(await page.locator('.wa-toolbar .wa-return').count(),1);
   assert.equal(await page.locator('.wa-toolbar #wa-audio-settings > summary').count(),1);
   for(const name of ['스펠링','뜻','품사'])await page.getByRole('button',{name:name+' 전체 가리기'}).click();
@@ -150,6 +150,8 @@ test('all UNIT labels, independent masks, slide controls, toolbar and game focus
   for(const width of [320,360,390,768]){
     await page.setViewportSize({width,height:800});
     const scroll=page.locator('#unit-scroll');
+    const widths=await scroll.locator('th').evaluateAll(cols=>cols.map(c=>c.getBoundingClientRect().width));
+    assert.ok(widths[2]<=42 && widths[0]>widths[2]*2 && widths[1]>widths[2]*2);
     assert.ok(await scroll.evaluate(e=>e.scrollLeft===0&&e.scrollWidth>e.clientWidth));
     await page.locator('.unit-reveal').click();
     assert.ok(await scroll.evaluate(e=>e.scrollLeft>100&&document.documentElement.scrollWidth<=innerWidth));
