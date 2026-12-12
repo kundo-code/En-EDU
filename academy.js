@@ -53,6 +53,7 @@
     values.forEach(([v, title]) => {const opt = el('option', title, select); opt.value = v;}); select.value = value; return select;
   }
   home = function () {
+    if(location.hash.startsWith('#books')) history.replaceState(null,'',location.pathname+location.search);
     activate(selectedBook);
     if(!W.some(w=>w.u===from))from=Math.min(...W.map(w=>w.u));
     if(!W.some(w=>w.u===to))to=from;
@@ -145,20 +146,38 @@
     const reviewActions = el('div','',shortcuts);
     reviewActions.className = 'academy-review-actions';
     button('연습 오답 복습',()=>{const items=weak().filter(w=>w.u>=from&&w.u<=to);if(!items.length)throw Error('선택 범위에 복습할 오답이 없어요.');pool=exam.pool(W,from,to);startPractice(items);},reviewActions);
+    button('🗺️ 교재별 모험 지도',()=>navigate('#books'),reviewActions).className='academy-books';
     const exchange = el('a','💎 보석 '+game.gems()+'개 · 가족 상점에서 포인트로 전환',reviewActions);
     exchange.href = 'adventure.html?view=shop';
     exchange.className = 'academy-exchange';
-    const map=el('section','');map.className='panel academy-map';el('h2','🗺️ 교재별 모험 지도',map);
+    app.prepend(shortcuts);
+  };
+  function navigate(hash){
+    history.pushState({fromBooks:location.hash==='#books',selectedBook},'',hash);
+    route();
+  }
+  function route(){
+    const [view,book,id]=location.hash.split('/');
+    if(view!=='#books') return home();
+    if(book && books().some(b=>encodeURIComponent(b.name)===book && b.words.some(w=>w.u===Number(id)))){
+      activate(decodeURIComponent(book));
+      unit(Number(id));
+      window.scrollTo(0,0);
+      return;
+    }
+    if(history.state?.selectedBook && !book) activate(history.state.selectedBook);
+    heading('🗺️ 교재별 모험 지도');
+    const map=el('section','');map.className='panel academy-map';
     for(const family of ['Basic','Junior','나만의 단어']){
       const group=books().filter(b=>b.family===family);if(!group.length)continue;
       const details=el('details','',map);details.open=group.some(b=>b.name===selectedBook);el('summary',family,details);
       for(const b of group){el('h3',b.name,details);const grid=el('div','',details);grid.className='grid';
-        for(const n of [...new Set(b.words.map(w=>w.u))].sort((a,b)=>a-b))button('UNIT '+n+' · '+b.words.filter(w=>w.u===n).length+'단어',()=>{activate(b.name);unit(n);},grid);
+        for(const n of [...new Set(b.words.map(w=>w.u))].sort((a,b)=>a-b))button('UNIT '+n+' · '+b.words.filter(w=>w.u===n).length+'단어',()=>navigate('#books/'+encodeURIComponent(b.name)+'/'+n),grid);
       }
     }
-    app.prepend(map);
-    app.prepend(shortcuts);
-  };
+    window.scrollTo(0,0);
+  }
+  window.addEventListener('popstate',route);
   function startPractice(words) {
     if(!selectedGames.length)throw Error('게임 방식을 하나 이상 선택해 주세요.');
     const eligible=words.filter(w=>selectedGames.some(t=>t!=='sentence'||window.WAPracticeSentence(w)));
@@ -195,6 +214,7 @@
   // Each map tile opens the complete unit vocabulary before practice.
   unit = n => {
     from=n;to=n;heading(selectedBook+' · UNIT '+n);el('p',U[n-1]);
+    if(location.hash.startsWith('#books/')) button('🗺️ 교재별 모험 지도',()=>{if(history.state?.fromBooks)return history.back();history.replaceState(null,'','#books');route();}).className='academy-books';
     button('이 UNIT 게임·시험 시작',()=>{home();app.querySelector('.academy-setup').scrollIntoView();}).className='primary unit-start';
     const controls=el('div','');
     controls.className='unit-word-controls';
@@ -384,5 +404,5 @@
   }
 
   report=practiceHistory;
-  try {home();}catch(e){notice(e.message);}
+  try {route();}catch(e){notice(e.message);}
 })();

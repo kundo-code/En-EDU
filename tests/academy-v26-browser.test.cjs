@@ -8,6 +8,7 @@ test('grouped map, original spellings, blank exam submission and custom upload m
  const review=await page.getByRole('button',{name:'연습 오답 복습',exact:true}).boundingBox();
  const exchange=await page.getByRole('link',{name:/가족 상점에서 포인트로 전환/}).boundingBox();
  assert.ok(review && exchange && exchange.y>=review.y+review.height && exchange.width>review.width*2);
+ await page.locator('.academy-books').click();
  await page.locator('.academy-map details').filter({has:page.locator('summary',{hasText:'Junior'})}).getByRole('button',{name:'UNIT 3 · 10단어',exact:true}).click();
  assert.equal(await page.locator('.unit-word-table tbody tr').count(),10);assert.match(await page.locator('.unit-word-table').innerText(),/to call/);assert.match(await page.locator('.unit-word-table').innerText(),/~라고 하다/);
  await page.getByRole('button',{name:'스펠링 전체 가리기'}).click();
@@ -43,6 +44,7 @@ test('grouped map, original spellings, blank exam submission and custom upload m
  await page.getByRole('button',{name:'틀린 문제 다시 연습'}).click();assert.equal(await page.locator('.test-paper input').count(),count);
  await page.goto(root+'/library.html');await page.getByLabel('교재 / 학원').fill('Juniar 2');await page.getByLabel('UNIT',{exact:true}).fill('4');await page.locator('#entry').fill('to explore : 탐험하다');await page.getByRole('button',{name:'검수 완료 · 저장'}).click();
  await page.goto(root+'/school.html');await page.getByLabel('교재 선택',{exact:true}).selectOption('Junior 2');
+ await page.locator('.academy-books').click();
  await page.locator('.academy-map details').filter({has:page.locator('summary',{hasText:'Junior'})}).getByRole('button',{name:'UNIT 4 · 1단어',exact:true}).click();
  assert.match(await page.locator('.unit-word-table').innerText(),/to explore/);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));assert.deepEqual(errors,[]);
@@ -352,7 +354,10 @@ test('mobile cards, wallet, single-line unit labels and visual histories',async(
   await p.goto(root+'/school.html');
   for(const width of [320,375,390,430]){
     await p.setViewportSize({width,height:844});
-    await fit('.academy-map button,.academy-shortcuts button,.academy-exchange');
+    await fit('.academy-shortcuts button,.academy-exchange');
+    await p.locator('.academy-books').click();
+    await fit('.academy-map button');
+    await click('← 학원마을 지도');
   }
   await p.setViewportSize({width:375,height:812});
   await click('선택 범위 단어 카드');
@@ -395,5 +400,29 @@ test('mobile cards, wallet, single-line unit labels and visual histories',async(
     assert.equal(await p.getByText('← 학습 앱 홈',{exact:true}).count(),0);
     assert.equal(await p.locator('.wa-main button').count(),4);
   }
+ }finally{await browser.close();}
+});
+
+test('book map has its own URL, back navigation and full-width shortcut above shop',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const p=await browser.newPage({viewport:{width:375,height:812}});
+  p.setDefaultTimeout(5000);
+  await p.goto(root+'/school.html');
+  assert.equal(await p.locator('.academy-map').count(),0);
+  const link=p.locator('.academy-books');
+  const a=await link.boundingBox(), b=await p.locator('.academy-books + .academy-exchange').boundingBox();
+  assert.ok(a.width===b.width && a.y+a.height<b.y);
+  assert.notEqual(await link.evaluate(n=>getComputedStyle(n).boxShadow),'none');
+  await link.click();
+  assert.match(p.url(),/#books$/);
+  await p.reload();
+  assert.equal(await p.locator('.academy-setup').count(),0);
+  await p.locator('.academy-map details[open] button').first().click();
+  await p.locator('.unit-word-table').waitFor();
+  await p.goBack();
+  await p.locator('.academy-map').waitFor();
+  await p.goBack();
+  await p.locator('.academy-shortcuts').waitFor();
  }finally{await browser.close();}
 });

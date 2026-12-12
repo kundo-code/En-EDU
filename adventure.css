@@ -141,3 +141,19 @@ body.wa-study .wa-companion { background:linear-gradient(90deg,#fff1d8a8,#fff1d8
 .shop-wallet > a{margin-top:10px;background:white;border:1px solid #a8c6ad}
 .family-shop .shop-wallet > button{background:#246648;color:white}
 .family-shop .shop-wallet > button:disabled{opacity:1;background:#deebdd;color:#516e5c}
+
+/* Shared, low-contrast depth for interactive surfaces. */
+body :is(button:enabled, a[href], [role="button"], summary,
+  input[type="submit"]:enabled, input[type="button"]:enabled,
+  .academy-tracks label, .academy-games label):not([aria-disabled="true"],[aria-pressed="true"]) {
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 3px rgba(26,65,48,.11) !important;
+}
+body :is(button:enabled, a[href], [role="button"], summary,
+  input[type="submit"]:enabled, input[type="button"]:enabled,
+  .academy-tracks label, .academy-games label):not([aria-disabled="true"],[aria-pressed="true"]):active {
+  box-shadow:inset 0 1px 3px rgba(26,65,48,.16) !important;
+}
+body button:disabled {box-shadow:none !important}
+body button:enabled[aria-pressed="true"]:not(.pair-column button) {
+  box-shadow:inset 0 1px 3px rgba(26,65,48,.14);
+}
