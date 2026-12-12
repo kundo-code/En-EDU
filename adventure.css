@@ -99,3 +99,24 @@ body.wa-study .wa-companion { background:linear-gradient(90deg,#fff1d8a8,#fff1d8
 .shop-price { margin-top: auto; padding-top: .35rem; color: #742e36; }
 .shop-grid button { margin: .3rem 0 0; min-height: 44px; }
 .academy-feature{display:flex;align-items:center;gap:12px;position:relative;overflow:hidden;text-decoration:none;color:#fff;background:linear-gradient(100deg,#20553de8,#348256bb),url('scenes/map.webp') center/cover;border:3px solid #e9cc83;border-radius:24px;padding:24px 20px;margin:20px 0 30px;box-shadow:0 10px 24px #285b362b}.academy-feature-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:12px;line-height:1.6}.academy-feature small{color:#ffdf8f;font-weight:800}.academy-feature strong{font-size:clamp(30px,7vw,42px);line-height:1.2}.academy-feature b{align-self:flex-start;background:#ffdf8f;color:#254438;padding:12px 16px;border-radius:14px}.academy-feature img{width:30%;max-width:150px;height:auto;object-fit:contain;filter:drop-shadow(0 7px 6px #142c3144)}.academy-feature:focus-visible{outline:4px solid #e5a526;outline-offset:4px}.other-worlds-title{font-size:17px;color:#52675b}@media(max-width:400px){.academy-feature{padding:20px 14px;gap:4px}.academy-feature b{padding:10px;font-size:14px}.academy-feature-copy>span{font-size:14px}}
+
+.speech-view .wa-companion,.speech-view #wa-growth{display:none}
+.speech-view .adventure-banner{min-height:92px}
+#speech-report{font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+#speech-report h2{font-size:22px;margin:20px 0 6px}
+#speech-report h3{font-size:17px;margin-bottom:6px}
+#speech-report .sub,#speech-report small{display:block;color:#526758;font-size:14px}
+#speech-report .filters,#speech-report .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#speech-report select{width:100%;border:1px solid #b8c9ad;background:white;border-radius:12px;padding:8px 4px;min-height:44px;color:inherit;font:inherit}
+#speech-report .metrics div,#speech-report article{background:white;padding:12px;border-radius:14px;border:1px solid #dde5d5}
+#speech-report .metrics strong{display:block;font-size:22px;color:#18593d}
+#speech-report article{margin:9px 0;border-left:4px solid #82978a}
+#speech-report article.pass{border-left-color:#278357}
+#speech-report article.fail{border-left-color:#c27539}
+#speech-report article strong{display:block;margin:7px 0;font-size:18px}
+#speech-report article b{font-size:14px;color:#266349}
+#speech-report article.fail b{color:#924308}
+#speech-report summary{cursor:pointer;padding:10px 0;font-weight:bold}
+#speech-report .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+#speech-report .actions button{font-size:14px;margin:0}
+#speech-report .actions button:last-child{background:white;color:#963a2a}

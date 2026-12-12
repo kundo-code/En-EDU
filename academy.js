@@ -209,6 +209,7 @@
     }
     viewport.addEventListener('scroll',syncAudio,{passive:true});
     syncAudio();
+    if(window.WASpeechLog)el('small',window.WASpeechLog.notice());
     const table=el('table','',viewport);
     const head=el('tr','',el('thead','',table));
     for(const title of ['스펠링','뜻','품사','듣기 · 말하기']) el('th',title,head).scope='col';
