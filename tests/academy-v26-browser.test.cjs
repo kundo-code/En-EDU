@@ -426,3 +426,44 @@ test('book map has its own URL, back navigation and full-width shortcut above sh
   await p.locator('.academy-shortcuts').waitFor();
  }finally{await browser.close();}
 });
+
+test('touch feedback fires once per tap and respects saved preference',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const p=await browser.newPage({hasTouch:true});
+  p.setDefaultTimeout(4000);
+  await p.addInitScript(()=>{
+   window.pulses=[];
+   Object.defineProperty(navigator,'vibrate',{value:ms=>{pulses.push(ms);return true;}});
+  });
+  await p.goto(root+'/school.html');
+  await p.locator('.academy-books').tap();
+  assert.deepEqual(await p.evaluate(()=>pulses),[15]);
+  await p.locator('#wa-audio-settings summary').tap();
+  await p.getByLabel('버튼 진동').uncheck();
+  await p.reload();
+  await p.locator('.academy-map details[open] button').first().tap();
+  assert.deepEqual(await p.evaluate(()=>pulses),[]);
+ }finally{await browser.close();}
+});
+
+test('without vibration API a tap gives visual feedback and navigation still works',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const p=await browser.newPage({hasTouch:true,reducedMotion:'no-preference'});
+  p.setDefaultTimeout(4000);
+  await p.addInitScript(()=>{
+    Object.defineProperty(navigator,'vibrate',{value:undefined});
+    const animate=Element.prototype.animate;
+    Element.prototype.animate=function(...args){
+      if(this.matches('.academy-books'))window.duration=args[1];
+      return animate.apply(this,args);
+    };
+  });
+  await p.goto(root+'/school.html');
+  assert.equal(await p.getByLabel('버튼 진동').count(),0);
+  await p.locator('.academy-books').tap();
+  await p.locator('.academy-map').waitFor();
+  assert.equal(await p.evaluate(()=>window.duration),120);
+ }finally{await browser.close();}
+});
