@@ -196,3 +196,88 @@ test('game toolbar keeps all four destinations and audio settings on mobile',asy
   }
  }finally{await browser.close();}
 });
+
+test('speech diagnostics: Safari and standalone, PIN, alternate transcripts, metrics and privacy controls',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:360,height:800},userAgent:'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
+  page.setDefaultTimeout(4500);
+  await page.addInitScript(()=>{window.SpeechRecognition=class{start(){window.rec=this}abort(){}}});
+  await page.goto(root+'/school.html');
+  await page.evaluate(()=>{
+    pool=W;begin([{...W[0],practiceMode:'speak'}]);
+    const mic=()=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='🎤 말하기 시작').click();
+    mic();rec.onerror({error:'not-allowed'});
+    mic();rec.onresult({results:[Object.assign([{transcript:'a toaster'}],{isFinal:true})]});
+    mic();rec.onspeechend();rec.onresult({results:[Object.assign([{transcript:'poster boy'},{transcript:'a poster'}],{isFinal:true})]});
+    Object.defineProperty(navigator,'standalone',{value:true});
+    unit(1);
+  });
+  await page.locator('.unit-reveal').click();
+  await page.locator('.unit-word-actions button:last-child').first().click();
+  await page.evaluate(()=>rec.onerror({error:'network'}));
+  const rows=await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-speech-v29')));
+  assert.deepEqual(rows.map(r=>r.code),['network','match','mismatch','not-allowed']);
+  assert.equal(rows[0].mode,'UNIT 단어장');assert.equal(rows[0].env,'홈 화면 PWA');
+  assert.equal(rows[1].env,'Safari');assert.equal(rows[1].heard,'poster boy');
+  assert.equal(rows[1].accepted,'a poster');assert.ok(Number.isFinite(rows[1].after));
+  assert.equal(rows[2].after,null);
+  await page.getByRole('button',{name:'📊 부모'}).click();
+  await page.getByRole('link',{name:'🎙️ 음성 인식 진단'}).click();
+  const report=page.locator('#speech-report');
+  assert.equal(await report.count(),0);
+  await page.getByLabel('부모 PIN 설정',{exact:true}).fill('4729');await page.getByLabel('PIN 확인').fill('4729');
+  await page.getByRole('button',{name:'부모 PIN 설정',exact:true}).click();
+  assert.match(await report.innerText(),/25%/);
+  await page.getByLabel('실행 환경').selectOption('Safari');
+  assert.match(await report.innerText(),/33%/);
+  assert.match(await report.innerText(),/poster boy/);
+  assert.equal(await report.locator('article').count(),3);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.screenshot({path:'test-screens/speech-mobile.png',fullPage:true});
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByText('CSV 저장').click()]);
+  const csv=require('node:fs').readFileSync(await download.path(),'utf8');
+  assert.match(csv,/a toaster/);assert.doesNotMatch(csv,/network/);
+  await page.getByText('자동 기록 끄기').click();
+  await page.evaluate(()=>WASpeechLog.begin({w:'test'},'test').finish('network'));
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wa-speech-v29')).length),4);
+  await page.getByText('부모 화면 잠그기').click();
+  assert.equal(await report.count(),0);
+  await page.getByLabel('부모 PIN 입력',{exact:true}).fill('4729');
+  await page.getByRole('button',{name:'부모 PIN 입력',exact:true}).click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByText('진단 기록 삭제').click();
+  await page.waitForFunction(()=>!localStorage.getItem('wa-speech-v29'));
+  assert.ok(await page.evaluate(()=>!!WAAdventure.read().pin));
+ }finally{await browser.close();}
+});
+
+test('speech diagnostic timeout, cancellation and blocked storage never prevent progress',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage();
+  page.setDefaultTimeout(4000);
+  await page.goto(root+'/school.html');
+  const codes=await page.evaluate(()=>{
+    window.SpeechRecognition=class{start(){window.rec=this}abort(){}};
+    const native=window.setTimeout;
+    window.setTimeout=(f,t,...args)=>t===9000?(window.expire=f,0):native(f,t,...args);
+    pool=W;begin(W.slice(0,2).map(w=>({...w,practiceMode:'speak'})));
+    const press=t=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes(t)).click();
+    press('말하기 시작');expire();
+    press('말하기 시작');rec.onerror({error:'no-speech'});
+    press('말하기 시작');rec.onend();
+    press('말하기 시작');press('건너뛰기');
+    return JSON.parse(localStorage.getItem('wa-speech-v29')).map(r=>r.code);
+  });
+  assert.deepEqual(codes,['cancelled','no-result','no-speech','timeout']);
+  await page.evaluate(()=>{
+    const save=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){if(k==='wa-speech-v29')throw Error('quota');return save.call(this,k,v)};
+  });
+  await page.getByRole('button',{name:'🎤 말하기 시작'}).click();
+  await page.evaluate(()=>rec.onresult({results:[[{transcript:'draw'}]]}));
+  await page.getByRole('button',{name:'결과 보기'}).click();
+  assert.match(await page.locator('#app').innerText(),/1 \/ 1 정답/);
+ }finally{await browser.close();}
+});

@@ -1,6 +1,6 @@
-const CACHE = 'word-adventure-v2.7-academy-10';
+const CACHE = 'word-adventure-v2.9-speech-1';
 const CORE = [
-  './academy-catalog.js', './ocr-import.js', './practice.js', './academy.js', './academy-state.js', './academy-data.js', './academy.css', './', './index.html', './school.html', './phonics.html', './register.js', './sound.js',
+  './academy-catalog.js', './ocr-import.js', './speech-log.js', './practice.js', './academy.js', './academy-state.js', './academy-data.js', './academy.css', './', './index.html', './school.html', './phonics.html', './register.js', './sound.js',
   './sfx/alexzavesa-water-drop-tap-4-463593.mp3',
   './sfx/sound_garage-cat-meow-8-fx-306184.mp3',
   './sfx/tanweraman-angry-cat-hq-sound-effect-240675.mp3', './cat.js', './cat-motion.js', './music.js', './garden.mp3', './cozy.mp3',

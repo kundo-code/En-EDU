@@ -5,6 +5,7 @@
   const content = byId('adventure-content');
   const status = byId('adventure-status');
   const view = new URLSearchParams(location.search).get('view');
+  const speechView=view==='parent' && new URLSearchParams(location.search).get('report')==='speech';
   const levels = ['뜻 맞히기', '듣고 단어 고르기', '핵심 철자 찾기', '직접 철자 쓰기'];
   const labels = {pending: '승인 대기', approved: '승인 완료', paid: '지급 완료', declined: '반려'};
   let parentSession = null;
@@ -341,6 +342,12 @@
       clearTimeout(sessionTimer);
       render();
     });
+    if(speechView){
+      window.WASpeechLog.show(content);
+      element('a','부모 메뉴로 돌아가기').href='index.html#parent';
+      return;
+    }
+    element('a','🎙️ 음성 인식 진단').href='adventure.html?view=parent&report=speech';
     element('h2', '보석 전환 설정');
     const exchangeForm = element('form', '');
     const threshold = element('input', '', element('label', '10포인트로 바꿀 보석 수 ', exchangeForm));
@@ -382,7 +389,12 @@
     content.querySelector('h2')?.setAttribute('tabindex', '-1');
   }
 
-  byId('adventure-title').textContent = view === 'shop' ? '우리 가족 행복 상점'
+  if(speechView){
+    document.body.classList.add('speech-view');
+    window.addEventListener('pagehide',()=>{parentSession=null;clearTimeout(sessionTimer);content.replaceChildren();});
+    window.addEventListener('pageshow',e=>{if(e.persisted)render();});
+  }
+  byId('adventure-title').textContent = speechView?'말하기 리포트':view === 'shop' ? '우리 가족 행복 상점'
     : view === 'parent' ? '부모 관리' : '오늘의 미션';
   document.body.classList.toggle('family-shop', view === 'shop');
   document.body.dataset.scene = ['shop', 'parent'].includes(view) ? 'shop' : 'study';
